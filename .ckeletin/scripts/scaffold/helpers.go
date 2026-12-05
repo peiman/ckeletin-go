@@ -43,6 +43,7 @@ func removeFrameworkOnlyArtifacts(projectRoot string) error {
 		"test/conformance",
 		"conformance-mapping.yaml",
 		"conformance-report.json",
+		"SHOWCASE.md",
 	}
 	for _, artifact := range artifacts {
 		path := filepath.Join(projectRoot, artifact)
@@ -183,11 +184,26 @@ func replaceInTextFiles(root string, replacements []StringReplacement) (int, err
 		}
 
 		original := string(content)
-		updated := original
-
-		for _, r := range replacements {
-			updated = strings.ReplaceAll(updated, r.Old, r.New)
+		lines := strings.Split(original, "\n")
+		keep := false
+		for i, line := range lines {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "<!-- ckeletin:keep-upstream-names -->" {
+				keep = true
+				continue
+			}
+			if trimmed == "<!-- /ckeletin:keep-upstream-names -->" {
+				keep = false
+				continue
+			}
+			if keep {
+				continue
+			}
+			for _, r := range replacements {
+				lines[i] = strings.ReplaceAll(lines[i], r.Old, r.New)
+			}
 		}
+		updated := strings.Join(lines, "\n")
 
 		if updated == original {
 			return nil
