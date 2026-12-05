@@ -7,6 +7,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+### Added
+
+- **A "built with ckeletin-go" credit.** The image is `logo/built-with-ckeletin-go.svg`. New projects keep that credit. `task init` does not rename the link. The project list is `SHOWCASE.md`, and init removes it.
+
 ## [0.2.22] - 2026-11-27
 
 ### Fixed

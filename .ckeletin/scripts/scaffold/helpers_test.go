@@ -265,6 +265,33 @@ func TestReplaceInTextFiles(t *testing.T) {
 		assert.NotContains(t, got, "ckeletin-go")
 	})
 
+	t.Run("keeps a marked badge line", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		readme := filepath.Join(tmpDir, "README.md")
+		require.NoError(t, os.WriteFile(readme, []byte(
+			"Project: ckeletin-go\n"+
+				"<!-- ckeletin:keep-upstream-names -->\n"+
+				"[![Built with ckeletin-go](https://github.com/peiman/ckeletin-go)](https://github.com/peiman/ckeletin-go)\n"+
+				"<!-- /ckeletin:keep-upstream-names -->\n"+
+				"Binary: ckeletin-go\n",
+		), 0600))
+
+		replacements := []StringReplacement{
+			{Old: "github.com/peiman/ckeletin-go", New: "github.com/me/myapp"},
+			{Old: "peiman/ckeletin-go", New: "me/myapp"},
+			{Old: "ckeletin-go", New: "myapp"},
+		}
+		_, err := replaceInTextFiles(tmpDir, replacements)
+		require.NoError(t, err)
+		content, err := os.ReadFile(readme)
+		require.NoError(t, err)
+		got := string(content)
+		assert.Contains(t, got, "Project: myapp")
+		assert.Contains(t, got, "Binary: myapp")
+		assert.Contains(t, got, "https://github.com/peiman/ckeletin-go")
+		assert.Contains(t, got, "Built with ckeletin-go")
+	})
+
 	t.Run("replaces patterns in .yml files", func(t *testing.T) {
 		tmpDir := t.TempDir()
 
@@ -472,6 +499,9 @@ func TestRemoveFrameworkOnlyArtifacts(t *testing.T) {
 		require.NoError(t, os.WriteFile(
 			filepath.Join(tmpDir, "conformance-report.json"),
 			[]byte("{}"), 0600))
+		require.NoError(t, os.WriteFile(
+			filepath.Join(tmpDir, "SHOWCASE.md"),
+			[]byte("# projects"), 0600))
 
 		scaffoldTest := filepath.Join(tmpDir, "test", "integration")
 		require.NoError(t, os.MkdirAll(scaffoldTest, 0750))
@@ -496,6 +526,9 @@ func TestRemoveFrameworkOnlyArtifacts(t *testing.T) {
 
 		_, err = os.Stat(filepath.Join(tmpDir, "conformance-report.json"))
 		assert.True(t, os.IsNotExist(err), "conformance-report.json should be removed")
+
+		_, err = os.Stat(filepath.Join(tmpDir, "SHOWCASE.md"))
+		assert.True(t, os.IsNotExist(err), "SHOWCASE.md should be removed")
 
 		_, err = os.Stat(filepath.Join(scaffoldTest, "scaffold_init_test.go"))
 		assert.True(t, os.IsNotExist(err), "scaffold_init_test.go should be removed")

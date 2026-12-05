@@ -43,6 +43,39 @@ task build && ./myapp ping
 
 Or [open in GitHub Codespaces](https://github.com/codespaces/new?hide_repo_select=true&repo=peiman/ckeletin-go) for a pre-configured environment with all tools installed.
 
+## Built with ckeletin-go? Show it
+
+<!-- ckeletin:keep-upstream-names -->
+[![Built with ckeletin-go](https://raw.githubusercontent.com/peiman/ckeletin-go/main/logo/built-with-ckeletin-go.svg)](https://github.com/peiman/ckeletin-go)
+
+This credit can be removed.
+
+The image means this project is built on ckeletin-go. It does not mean ckeletin-go endorsed or reviewed the project. Use the image unchanged and link it to the repository above. The badge is a credit, not the licence notice.
+
+Markdown:
+
+```markdown
+[![Built with ckeletin-go](https://raw.githubusercontent.com/peiman/ckeletin-go/main/logo/built-with-ckeletin-go.svg)](https://github.com/peiman/ckeletin-go)
+```
+
+HTML:
+
+```html
+<a href="https://github.com/peiman/ckeletin-go">
+  <img src="https://raw.githubusercontent.com/peiman/ckeletin-go/main/logo/built-with-ckeletin-go.svg" alt="Built with ckeletin-go" height="20">
+</a>
+```
+
+Plain text, for a file nobody renders:
+
+```text
+Built with ckeletin-go · https://github.com/peiman/ckeletin-go
+```
+
+Projects that use it are listed in [SHOWCASE.md](SHOWCASE.md).
+<!-- /ckeletin:keep-upstream-names -->
+
+
 ---
 
 ## Who Is This For?
