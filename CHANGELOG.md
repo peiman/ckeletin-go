@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README says the version badge is the application release, and names framework 0.2.22. The "built with" credit sits after the project story.
+
 ### Added
 
 - **A "built with ckeletin-go" credit.** The image, the copy-paste lines, and the project list are in the README and `SHOWCASE.md`. A new project keeps the credit. The link still points at ckeletin-go.
