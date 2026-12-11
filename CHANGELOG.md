@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Go toolchain bumped to 1.26.12**: `.go-version` and `go.mod` pick up GO-2026-7052 in `net/http`. `govulncheck` reported it as reachable on 1.26.11 after the Charm patch bump. CI installs this version from `.go-version`.
+
 ### Changed
 
 - The README says the version badge is the application release, and names framework 0.2.22. The "built with" credit sits after the project story.
