@@ -76,6 +76,11 @@ func applyDerivedRewrites(t *testing.T, dir, oldModule, newModule, oldName, newN
 // .ckeletin/ differs only by the module path and binary name the update rewrites.
 func setupDerived(t *testing.T) (upstream, downstream string) {
 	t.Helper()
+	return setupFrameworkFixture(t, false)
+}
+
+func setupFrameworkFixture(t *testing.T, tasks bool) (upstream, downstream string) {
+	t.Helper()
 	module, name, envPrefix := frameworkNames()
 	derivedModule := "github.com/test/down"
 	derivedName := "down"
@@ -98,6 +103,21 @@ func setupDerived(t *testing.T) (upstream, downstream string) {
 			"const Name = \""+name+"\"\n"+
 			"const Env = \""+envPrefix+"\"\n"), 0o644))
 	copyRewriters(t, ckeletin)
+	if tasks {
+		// A self-contained framework for the real update task. The upstream
+		// rewriter tests depend on packages absent from this tiny module.
+		require.NoError(t, os.Remove(filepath.Join(ckeletin, "scripts", "rewrite-imports", "main_test.go")))
+		require.NoError(t, os.MkdirAll(filepath.Join(ckeletin, "pkg"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(ckeletin, "pkg", "example.go"), []byte("package example\n"), 0o644))
+	}
+	if tasks {
+		for _, name := range []string{"Taskfile.yml", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
+			b, err := os.ReadFile(filepath.Join(localDiffRoot(t), ".ckeletin", name))
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(filepath.Join(ckeletin, name), b, 0o644))
+		}
+	}
+
 	require.NoError(t, os.WriteFile(filepath.Join(upstream, "go.mod"), []byte(
 		"module "+module+"\n\ngo 1.26.9\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(upstream, "Taskfile.yml"), []byte(
@@ -119,6 +139,16 @@ func setupDerived(t *testing.T) (upstream, downstream string) {
 	require.NoError(t, os.WriteFile(filepath.Join(downstream, "Taskfile.yml"), []byte(
 		"version: '3'\n\nvars:\n  BINARY_NAME: "+derivedName+"\n"), 0o644))
 	applyDerivedRewrites(t, downstream, module, derivedModule, name, derivedName)
+	if tasks {
+		for file, body := range map[string]string{
+			"Taskfile.yml":      "version: '3'\nvars:\n  BINARY_NAME: down\nincludes:\n  ckeletin: .ckeletin/Taskfile.yml\n",
+			"main.go":           "package main\nfunc main(){}\n",
+			".go-arch-lint.yml": "version: 3\n",
+			"go.sum":            "",
+		} {
+			require.NoError(t, os.WriteFile(filepath.Join(downstream, file), []byte(body), 0o644))
+		}
+	}
 	nudgeRunGit(t, downstream, "add", "-A")
 	nudgeRunGit(t, downstream, "commit", "-m", "derived names")
 	return upstream, downstream
@@ -410,8 +440,8 @@ func TestFrameworkLocalDiff_TaskfileCallsGuardBeforeCheckout(t *testing.T) {
 	assert.NotContains(t, dry, "git checkout")
 	assert.Less(t, strings.Index(dry, guard), strings.Index(dry, "git diff --stat"),
 		"dry-run still shows the incoming upstream diff after the guard")
-	assert.Less(t, strings.Index(compat, guard), strings.Index(compat, "git checkout"))
-	assert.Less(t, strings.Index(compat, guard), strings.Index(compat, "cp -R .ckeletin/"))
+	assert.NotContains(t, compat, "git checkout")
+	assert.Less(t, strings.Index(compat, guard), strings.Index(compat, "git archive"))
 }
 
 func taskSection(text, start, end string) string {
@@ -425,4 +455,100 @@ func taskSection(text, start, end string) string {
 		return rest
 	}
 	return rest[:to]
+}
+
+func TestFrameworkLocalDiff_CompatibilityKeepsProject(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	file := filepath.Join(dir, "notes.txt")
+	require.NoError(t, os.WriteFile(file, []byte("staged\n"), 0o644))
+	nudgeRunGit(t, dir, "add", "notes.txt")
+	require.NoError(t, os.WriteFile(file, []byte("working\n"), 0o644))
+	for _, broken := range []bool{false, true} {
+		if broken {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main(){missing()}\n"), 0o644))
+		}
+		before := gitPorcelain(t, dir)
+		cmd := exec.Command("task", "--silent", "ckeletin:update:check-compatibility")
+		cmd.Dir, cmd.Env = dir, localDiffEnv()
+		out, err := cmd.CombinedOutput()
+		if broken {
+			require.Error(t, err, string(out))
+			require.Contains(t, string(out), "missing")
+		} else {
+			require.NoError(t, err, string(out))
+		}
+		assert.Equal(t, before, gitPorcelain(t, dir))
+		for _, pair := range []struct{ path, want string }{{"notes.txt", "working\n"}, {".ckeletin/VERSION", "0.2.0"}} {
+			b, err := os.ReadFile(filepath.Join(dir, pair.path))
+			require.NoError(t, err)
+			assert.Equal(t, strings.TrimSpace(pair.want), strings.TrimSpace(string(b)))
+		}
+		staged, err := gitCmd(dir, "show", ":notes.txt").Output()
+		require.NoError(t, err)
+		assert.Equal(t, "staged\n", string(staged))
+	}
+}
+
+func TestFrameworkLocalDiff_UpdatePreservesApplication(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "internal", "ui"), 0o755))
+	app := map[string]string{
+		"internal/ui/json.go":      "package ui\n\n// No JSONEnvelope here.\nfunc Custom()string{return \"mine\"}\n",
+		"internal/ui/json_test.go": "package ui\n// My tests\n",
+	}
+	for path, body := range app {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, path), []byte(body), 0o644))
+	}
+	cmd := exec.Command("task", "--silent", "ckeletin:update", "commit=false")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Contains(t, string(out), "0.3.0")
+	for path, body := range app {
+		actual, readErr := os.ReadFile(filepath.Join(dir, path))
+		assert.NoError(t, readErr)
+		assert.Equal(t, body, string(actual))
+	}
+}
+
+func TestFrameworkLocalDiff_CommitOnlyFramework(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "mine.txt"), []byte("mine\n"), 0o644))
+	nudgeRunGit(t, dir, "add", "mine.txt")
+	old := gitHead(t, dir)
+	cmd := exec.Command("task", "--silent", "ckeletin:update")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.NotEqual(t, old, gitHead(t, dir))
+	assert.Equal(t, "A  mine.txt\n", gitPorcelain(t, dir))
+}
+
+func TestFrameworkLocalDiff_FailedValidationNeverCommits(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(upstream, ".ckeletin", "pkg", "bad_test.go"), []byte("package example\nimport \"testing\"\nfunc TestBad(t *testing.T){ t.Fatal(\"bad candidate\") }\n"), 0o644))
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	old := gitHead(t, dir)
+	cmd := exec.Command("task", "--silent", "ckeletin:update")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	out, err := cmd.CombinedOutput()
+	require.Error(t, err, string(out))
+	assert.Contains(t, string(out), "bad candidate")
+	assert.Equal(t, old, gitHead(t, dir))
+	assert.Equal(t, false, localDiffResult(t, string(out))["committed"])
 }

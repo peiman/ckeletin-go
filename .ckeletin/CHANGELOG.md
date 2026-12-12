@@ -7,6 +7,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+### Fixed
+
+- Compatibility checks build a temporary copy. Updates preserve application JSON files and unrelated staged work, and validate before committing. Conformance rejects unmet requirements and spec version drift.
+
 ### Added
 
 - **A "built with ckeletin-go" credit.** The image is `logo/built-with-ckeletin-go.svg`. New projects keep that credit. `task init` does not rename the link. The project list is `SHOWCASE.md`, and init removes it.
