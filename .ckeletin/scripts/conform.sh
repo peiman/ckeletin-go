@@ -163,7 +163,7 @@ if [[ -n "$SPEC_JSON" ]]; then
     mkdir -p "$(dirname "$CACHE_FILE")"
     echo "$SPEC_JSON" > "$CACHE_FILE"
     SOURCE="fetched from spec repo"
-elif [[ -f "$CACHE_FILE" ]]; then
+elif [[ -f "$CACHE_FILE" && "${GITHUB_REF:-}" != refs/tags/* ]]; then
     # Fall back to last cached version
     SPEC_JSON=$(cat "$CACHE_FILE")
     SOURCE="cached (offline)"
@@ -194,12 +194,13 @@ else
     exit 1
 fi
 
-# Warn on spec version mismatch
+# A spec can change obligations without adding new IDs.
 if [[ -n "$SPEC_LATEST_VERSION" && "$SPEC_VERSION" != "$SPEC_LATEST_VERSION" ]]; then
     echo ""
-    echo "⚠ SPEC VERSION MISMATCH"
+    echo "FAILED — SPEC VERSION MISMATCH"
     echo "  Mapping targets spec $SPEC_VERSION but latest spec is $SPEC_LATEST_VERSION"
     echo "  Update conformance-mapping.yaml to match the latest spec."
+    exit 1
     echo ""
 fi
 
@@ -279,12 +280,8 @@ for req_id in $REQ_IDS; do
     status=$(get_field "$req_id" "status")
     enforcement=$(get_field "$req_id" "enforcement_level")
 
-    if [[ "$status" == "deferred" ]]; then
-        echo "$req_id ($title): deferred" >> "$WARNING_FILE"
-    fi
-
-    if [[ "$status" == "partial" ]]; then
-        echo "$req_id ($title): partial" >> "$WARNING_FILE"
+    if [[ "$status" != "met" ]]; then
+        echo "$req_id ($title): expected met, got '$status'" >> "$FAIL_FILE"
     fi
 
     # ── ENF-008: every met requirement must be machine-anchored (a check or a

@@ -200,6 +200,14 @@ tasks:
           CHECKOUT_REF="FETCH_HEAD"
         fi
 
+        # Module files and the architecture config can be changed by this update.
+        # Refuse local edits before replacing anything, even with discard_local=1.
+        if [ -n "$(git status --porcelain -- go.mod go.sum .go-arch-lint.yml)" ]; then
+          echo "Local changes to go.mod, go.sum or .go-arch-lint.yml would be overwritten. Update stopped."
+          printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"local_project_changes","committed":false,"discarded":false}\n'
+          exit 1
+        fi
+
         # Capture old version for changelog diff
         OLD_VERSION=$(cat .ckeletin/VERSION 2>/dev/null || echo "unknown")
 
@@ -230,65 +238,49 @@ tasks:
         echo "   Updating module dependencies..."
         go mod tidy
 
-        echo "   Regenerating config constants..."
-        task ckeletin:generate:config:key-constants 2>/dev/null || true
+        # The public generate task also formats application files. Only format
+        # the generated framework file here.
+        if [ -f .ckeletin/scripts/generate-config-constants.go ] && [ -d .ckeletin/pkg/config ]; then
+          CKELETIN_CONSTANTS_OUT=.ckeletin/pkg/config/keys_generated.go go run .ckeletin/scripts/generate-config-constants.go
+          gofmt -w .ckeletin/pkg/config/keys_generated.go
+        fi
+        if [ -f .ckeletin/scripts/migrate-post-update.sh ]; then
+          bash .ckeletin/scripts/migrate-post-update.sh
+        fi
 
-        echo "   Formatting code..."
-        task ckeletin:format 2>/dev/null || true
-
-        echo "   Running post-update migrations..."
-        bash .ckeletin/scripts/migrate-post-update.sh 2>/dev/null || true
-
-        git add .ckeletin .go-arch-lint.yml go.mod go.sum
-        # Only commit if there are staged changes
-        if git diff --cached --quiet; then
-          echo ""
+        # Use the same explicit paths at every step. Other staged work stays staged.
+        set -- .ckeletin go.mod
+        for file in go.sum .go-arch-lint.yml; do
+          if [ -f "$file" ] || git ls-files --error-unmatch "$file" >/dev/null 2>&1; then
+            set -- "$@" "$file"
+          fi
+        done
+        git add -- "$@"
+        if git diff --cached --quiet -- "$@"; then
           echo "✅ Framework is already up-to-date!"
-          echo "   No changes needed."
           printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
         else
-          # commit=false leaves the files staged. The commit, when it runs,
-          # does not pass --no-verify: the application's hooks are the gate.
+          BUILD_DIR=$(mktemp -d)
+          trap 'rm -rf "$BUILD_DIR"' EXIT
+          if ! go build -o "$BUILD_DIR/" ./...; then
+            echo "Build failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
+            printf 'CKELETIN_UPDATE_RESULT={"status":"build_failed","from":"%s","to":"%s","committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            exit 1
+          fi
+          if ! go test ./.ckeletin/pkg/... ./.ckeletin/scripts/...; then
+            echo "Framework tests failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
+            printf 'CKELETIN_UPDATE_RESULT={"status":"test_failed","from":"%s","to":"%s","committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            exit 1
+          fi
+
           COMMIT="{{.commit}}"
-          COMMITTED=true
+          COMMITTED=false
           if [ -z "$COMMIT" ] || [ "$COMMIT" = "true" ]; then
-            echo "   Committing framework update..."
-            if ! git commit -m "chore: update ckeletin framework to v${NEW_VERSION}"; then
+            if ! git commit --only -m "chore: update ckeletin framework to v${NEW_VERSION}" -- "$@"; then
               echo "❌ The update commit was rejected. The application's hooks ran. Nothing was bypassed."
               exit 1
             fi
-          else
-            COMMITTED=false
-            echo "   Staged. Not committed (commit=$COMMIT)."
-          fi
-
-          echo "🔍 Verifying project builds after update..."
-          if ! go build ./...; then
-            echo "❌ Build failed after framework update!"
-            echo "The update may have introduced breaking changes."
-            echo "Check .ckeletin/CHANGELOG.md and fix compilation errors."
-            echo "To rollback: git revert HEAD"
-            printf 'CKELETIN_UPDATE_RESULT={"status":"build_failed","from":"%s","to":"%s","committed":true,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
-            exit 1
-          fi
-          echo "✅ Build verified successfully"
-
-          echo "🧪 Verifying framework tests pass..."
-          set +e
-          # ./.ckeletin/... matches no packages: the walk starts on the dot
-          # directory and skips it. List the two framework trees explicitly.
-          TEST_OUTPUT=$(go test ./.ckeletin/pkg/... ./.ckeletin/scripts/... 2>&1)
-          TEST_RESULT=$?
-          set -e
-          if [ $TEST_RESULT -ne 0 ]; then
-            echo "⚠️  Some framework tests failed after update:"
-            echo "$TEST_OUTPUT"
-            echo ""
-            echo "   This may indicate breaking changes in test utilities."
-            echo "   Check .ckeletin/CHANGELOG.md for migration notes."
-            echo "   To rollback: git revert HEAD"
-          else
-            echo "✅ Framework tests passed"
+            COMMITTED=true
           fi
 
           # Show what changed between versions
@@ -328,7 +320,7 @@ tasks:
     desc: Preview framework update without applying (set version=vX.Y.Z to check a specific version)
     cmds:
       - |
-        set -e
+        set -eo pipefail
         CURRENT_MODULE=$(head -1 go.mod | awk '{print $2}')
         UPSTREAM_MODULE="github.com/peiman/ckeleti""n-go"
         if [ "$CURRENT_MODULE" = "$UPSTREAM_MODULE" ]; then
@@ -377,7 +369,7 @@ tasks:
     desc: Check if framework update is compatible with your code (set version=vX.Y.Z to check a specific version)
     cmds:
       - |
-        set -e
+        set -eo pipefail
         CURRENT_MODULE=$(head -1 go.mod | awk '{print $2}')
         UPSTREAM_MODULE="github.com/peiman/ckeleti""n-go"
 
@@ -392,7 +384,7 @@ tasks:
         fi
 
         # Refuse before any backup or checkout when the tree has a local edit.
-        # A clean tree keeps the apply-then-restore path below.
+        # A clean framework is compared in an isolated copy below.
         bash .ckeletin/scripts/framework-local-diff.sh --mode compatibility
 
         # Determine update target
@@ -417,25 +409,14 @@ tasks:
           exit 0
         fi
 
-        # Back up .ckeletin/ to temp dir (safer than git stash — survives interruption)
-        BACKUP_DIR=$(mktemp -d)
-        cp -R .ckeletin/ "$BACKUP_DIR/ckeletin-backup"
-        # Also back up go.mod and go.sum for tidy restore
-        cp go.mod "$BACKUP_DIR/go.mod.bak"
-        [ -f go.sum ] && cp go.sum "$BACKUP_DIR/go.sum.bak"
-
-        # Ensure restore happens even on error or interruption
-        cleanup() {
-          rm -rf .ckeletin
-          cp -R "$BACKUP_DIR/ckeletin-backup" .ckeletin
-          cp "$BACKUP_DIR/go.mod.bak" go.mod
-          [ -f "$BACKUP_DIR/go.sum.bak" ] && cp "$BACKUP_DIR/go.sum.bak" go.sum
-          rm -rf "$BACKUP_DIR"
-        }
-        trap cleanup EXIT
-
-        # Apply update temporarily
-        git checkout "$CHECKOUT_REF" -- .ckeletin/ 2>/dev/null
+        # Build a copy of the actual working files (including local edits).
+        # Never check out a candidate into the consumer's index or working tree.
+        PREVIEW=$(mktemp -d)
+        trap 'rm -rf "$PREVIEW"' EXIT
+        mkdir "$PREVIEW/project"
+        tar --exclude='./.git' --exclude='./.ckeletin' -cf - . | tar -xf - -C "$PREVIEW/project"
+        git archive "$CHECKOUT_REF" .ckeletin | tar -xf - -C "$PREVIEW/project"
+        cd "$PREVIEW/project"
 
         # Rewrite imports — require AST rewriter (no sed fallback)
         if [ ! -f ".ckeletin/scripts/rewrite-imports/main.go" ]; then
@@ -445,8 +426,13 @@ tasks:
         fi
         go run ./.ckeletin/scripts/rewrite-imports/ -old "$UPSTREAM_MODULE" -new "$CURRENT_MODULE" -dir .ckeletin
 
-        # Run go mod tidy to ensure dependencies are consistent
-        go mod tidy 2>/dev/null || true
+        UPSTREAM_NAME="ckeletin""-go"
+        CURRENT_NAME=$(grep 'BINARY_NAME:' Taskfile.yml | head -1 | awk '{print $2}')
+        if [ -n "$CURRENT_NAME" ] && [ "$CURRENT_NAME" != "$UPSTREAM_NAME" ]; then
+          bash .ckeletin/scripts/rewrite-derived-names.sh \
+            "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$UPSTREAM_NAME" "$CURRENT_NAME" .ckeletin
+        fi
+        go mod tidy
 
         # Test build (disable set -e so we capture the exit code)
         echo "🔍 Checking compatibility with framework update ($UPDATE_TARGET)..."
@@ -455,7 +441,6 @@ tasks:
         BUILD_RESULT=$?
         set -e
 
-        # Restore happens via trap — no manual cleanup needed
 
         if [ $BUILD_RESULT -eq 0 ]; then
           echo "✅ Compatible — safe to update"

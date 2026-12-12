@@ -65,3 +65,51 @@ func evidenceCountDrift(t *testing.T, root, mapping, total string) string {
 	require.NoError(t, err, "evidence_count_drift failed: %s", out)
 	return strings.TrimSpace(string(out))
 }
+
+// A synchronized report can still declare an unmet requirement. Run the real
+// gate on one row with a local spec response, independent of GitHub and CI.
+func TestConformRequiresEveryStatusMet(t *testing.T) {
+	if _, err := exec.LookPath("yq"); err != nil {
+		t.Skip("conform requires yq")
+	}
+	root, dir := conformanceRoot(t), t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o755))
+	}
+	script := filepath.Join(root, ".ckeletin", "scripts", "conform.sh")
+	// Init replaces this literal together with the reference module in the script.
+	write("go.mod", "module github.com/peiman/ckeletin-go\n")
+	write("curl", "#!/bin/sh\necho '{\"spec_version\":\"1.0.0\",\"requirements\":[{\"id\":\"CKSPEC-OUT-002\"}]}'\n")
+	generator := ".ckeletin/scripts/gen-conformance-report.sh"
+	body, err := os.ReadFile(filepath.Join(root, generator))
+	require.NoError(t, err)
+	write(generator, string(body))
+	for _, tc := range []struct {
+		version, status string
+		ok              bool
+	}{
+		{"1.0.0", "met", true}, {"1.0.0", "not-met", false}, {"1.0.0", "deferred", false}, {"0.9.0", "met", false},
+	} {
+		write("conformance-mapping.yaml", "spec_version: "+tc.version+"\nrequirements:\n  CKSPEC-OUT-002:\n    title: Output\n    status: "+tc.status+"\n    checks: ['test -f go.mod']\n    enforcement_level: script\n    violation_evidence: Fixture\n")
+		gen := exec.Command("bash", generator)
+		gen.Dir = dir
+		report, err := gen.Output()
+		require.NoError(t, err)
+		write("conformance-report.json", string(report))
+		cmd := exec.Command("bash", script, "--json")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if tc.ok {
+			require.NoError(t, err, string(out))
+			assert.Contains(t, string(out), "PASSED")
+		} else {
+			assert.Error(t, err, string(out))
+			assert.NotContains(t, string(out), "PASSED")
+			assert.NotContains(t, string(out), "\"passed\": true")
+		}
+	}
+}

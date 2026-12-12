@@ -65,13 +65,7 @@ Shows a `git diff --stat` of what would change in `.ckeletin/` without modifying
 task ckeletin:update:check-compatibility
 ```
 
-This safely tests whether the update will build with your code:
-
-1. Backs up your current `.ckeletin/` to a temp directory
-2. Applies the update temporarily
-3. Rewrites imports (AST-based) and runs `go mod tidy`
-4. Runs `go build ./...`
-5. Restores your original state regardless of the outcome (via `trap` on exit)
+The task copies the working files into a temporary directory, extracts the candidate framework there, rewrites imports and derived names, tidies modules and builds the copy. The consumer's index, module files and build outputs stay in place.
 
 Reports either "Compatible — safe to update" or "Incompatible" with the specific build errors.
 
@@ -85,7 +79,7 @@ Applies the framework update and creates a single, revertable commit. See the ne
 
 ## What `task ckeletin:update` Does
 
-The update is a 14-step process:
+The update runs in the following order.
 
 1. **Validates environment** — Confirms you're not running on the upstream ckeletin-go repo itself (run `task init` first)
 2. **Sets up remote** — Adds or reuses the `ckeletin-upstream` git remote pointing to `https://github.com/peiman/ckeletin-go.git`
@@ -95,18 +89,14 @@ The update is a 14-step process:
 6. **Rewrites imports** — Runs the AST-based import rewriter to replace the upstream module path with your project's module path (from `go.mod`)
 7. **Replaces derived names** — Rewrites the upstream module path and binary name in framework markdown and YAML, and the binary name plus env-var prefix in `.ckeletin/` Go files including tests, the same way `task init` did. Shell scripts are left unchanged. Go files marked `ckeletin:keep-upstream-names` are left unchanged so the rename tools' fixtures keep the upstream module path.
 8. **Tidies modules** — `go mod tidy` to update `go.mod`/`go.sum` if dependencies changed
-9. **Regenerates constants** — `task ckeletin:generate:config:key-constants` to keep config constants in sync
-10. **Formats code** — `task ckeletin:format`
-11. **Runs migrations** — `migrate-post-update.sh` for structural changes (e.g., removing stale config entries)
-12. **Commits** — `git add .ckeletin go.mod go.sum && git commit` with message including the new version
-13. **Verifies build and tests** — `go build ./...` to catch compilation errors, then `go test ./.ckeletin/pkg/... ./.ckeletin/scripts/...` to catch framework test breakage. `./.ckeletin/...` matches no packages, because Go skips a directory whose name starts with `.` even when that directory is the root of the pattern.
-14. **Reports result** — Shows changelog diff (old → new version), success message, or "already up-to-date"
+9. Regenerates and formats framework constants and runs migrations. Legacy application JSON files are left for manual review.
+10. Stages only framework files, module files and architecture configuration. Local changes to those project files stop the update before replacement.
+11. Builds the project and runs the framework tests before committing the selected paths. Use `commit=false` to leave the update staged.
 
-If the build fails at step 13, the commit still exists so you can inspect it. See [Handling Breaking Changes](#handling-breaking-changes) for recovery.
 
-## What Gets Updated vs. What Doesn't
+## Which files can change
 
-| Updated (framework-owned) | NOT updated (project-owned) |
+| May change | Preserved |
 |----------------------------|-----------------------------|
 | `.ckeletin/Taskfile.yml` | `Taskfile.yml` (your aliases + custom tasks) |
 | `.ckeletin/pkg/config/` | `cmd/*.go` (your commands) |
@@ -114,10 +104,10 @@ If the build fails at step 13, the commit still exists so you can inspect it. Se
 | `.ckeletin/pkg/testutil/` | `pkg/` (your public packages) |
 | `.ckeletin/scripts/` | `docs/adr/` (your ADRs, 100+) |
 | `.ckeletin/docs/adr/` (framework ADRs, 000-099) | `.golangci.yml`, `.goreleaser.yml` |
-| `.ckeletin/VERSION` | `go.mod`, `go.sum` |
-| `.ckeletin/CHANGELOG.md` | `AGENTS.md`, `CLAUDE.md` |
+| `.ckeletin/VERSION`, `go.mod`, `go.sum` | `internal/ui/json.go` |
+| `.ckeletin/CHANGELOG.md`, `.go-arch-lint.yml` | `AGENTS.md`, `CLAUDE.md` |
 
-The boundary is strict: `git checkout ckeletin-upstream/main -- .ckeletin/` ensures only files under `.ckeletin/` are touched. Your code, your configs, and your documentation are never modified.
+The checkout replaces `.ckeletin/`. Module resolution and migrations can also update `go.mod`, `go.sum` and `.go-arch-lint.yml`. Local changes to those files stop the update. Unrelated staged files stay staged and outside the update commit.
 
 `.ckeletin/CHANGELOG.md` is what the update prints when `.ckeletin/VERSION` changes. The root `CHANGELOG.md` is not checked out. `task check` fails when framework files change without an edit to the framework changelog. Docs under `.ckeletin/docs/` are exempt.
 
@@ -141,19 +131,7 @@ This is fundamentally safer than `sed`-based string replacement because it under
 
 ### Detection
 
-The update runs `go build ./...` after committing (step 9). If the build fails:
-
-- The commit still exists so you can inspect what changed
-- The error message directs you to `.ckeletin/CHANGELOG.md`
-- The task exits with a non-zero exit code
-
-### Recovery
-
-```bash
-git revert HEAD
-```
-
-This cleanly undoes the framework update commit. Your project returns to its previous state.
+A build or framework test failure exits non-zero with the changes staged for inspection. Check `.ckeletin/CHANGELOG.md` and the staged paths. No commit was created. Revert an update commit only if the task actually committed and you have identified that commit.
 
 ### Prevention
 
@@ -180,7 +158,7 @@ The framework version is independent of your project version. It tracks changes 
 The update workflow is designed to be AI-agent-friendly:
 
 - **`task ckeletin:update:dry-run`** is safe to run at any time (read-only)
-- **`task ckeletin:update:check-compatibility`** is safe (restores original state)
+- **`task ckeletin:update:check-compatibility`** builds the candidate in a temporary project
 - **`task ckeletin:update`** creates a single revertable commit
 - The entire workflow is deterministic and non-interactive — no prompts, no user input required
 
@@ -203,7 +181,7 @@ No changes between your `.ckeletin/` and upstream. Nothing to do.
 1. Read the build error output carefully
 2. Check `.ckeletin/CHANGELOG.md` for breaking changes in the latest version
 3. Fix compilation errors in your code to match the new framework API
-4. If the changes are too disruptive, rollback: `git revert HEAD`
+4. A failed build leaves an uncommitted update. Inspect the staged changes before undoing any of them. The latest commit may belong to your application.
 
 ### Import rewriting missed something
 
