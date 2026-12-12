@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -205,4 +207,26 @@ func TestRenderSuccess_TextMode_Unchanged(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Contains(t, buf.String(), "✔")
 	assert.Contains(t, buf.String(), "Operation completed")
+}
+
+func TestRendererAuditAfterWrite(t *testing.T) {
+	prev := log.Logger
+	t.Cleanup(func() { log.Logger = prev; output.SetOutputMode(""); output.SetCommandName("") })
+	var audit, user bytes.Buffer
+	log.Logger = zerolog.New(&audit)
+	output.SetCommandName("ping")
+	for _, mode := range []string{"json", "text"} {
+		output.SetOutputMode(mode)
+		audit.Reset()
+		assert.Error(t, RenderSuccess(&errorWriter{}, "sent", "value"))
+		assert.Error(t, RenderError(&errorWriter{}, "error", errors.New("fail")))
+		assert.Empty(t, audit.String())
+		audit.Reset()
+		assert.NoError(t, RenderSuccess(&user, "sent", "value"))
+		assert.Contains(t, audit.String(), "value")
+		assert.Contains(t, audit.String(), "ping")
+		audit.Reset()
+		assert.NoError(t, RenderError(&user, "operation failed", errors.New("fail")))
+		assert.Contains(t, audit.String(), "operation failed")
+	}
 }
