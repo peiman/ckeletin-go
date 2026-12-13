@@ -483,6 +483,16 @@
       "violation_evidence": "Whether a commit atomically pairs a test with its implementation is a review judgment over commit contents, not a mechanically decidable property. Mandated by AGENTS.md and enforced at review.\n",
       "violation_tests": []
     },
+    "CKSPEC-TEST-005": {
+      "checks": [
+        "go test -count=1 -run '^TestConsumerAcceptancePR$' ./test/conformance"
+      ],
+      "enforcement_level": "test",
+      "evidence": "The Consumer acceptance PR job passes the checked-out head to the pinned shared suite. It initializes a fresh application and exercises previously released updaters, nested commands, project defaults and failure recovery.\n",
+      "status": "met",
+      "violation_evidence": "test/conformance/consumer_test.go TestConsumerAcceptancePR rejects a missing runner, a floating runner reference or the wrong checkout. The shared suite rejects a mismatched commit and a broken update.\n",
+      "violation_tests": []
+    },
     "CKSPEC-UPD-001": {
       "checks": [
         "test -f .ckeletin/scripts/check-framework-updates.sh",
@@ -534,14 +544,24 @@
       "status": "met",
       "violation_evidence": ".ckeletin/pkg/config/project_defaults_test.go TestApplyProjectDefaultsTOML_ReplacesFrameworkDefault, TestApplyProjectDefaultsTOML_ConfigFileWins, TestApplyProjectDefaultsTOML_EnvWins, and TestApplyProjectDefaultsTOML_UnknownKey are the precedence and unknown key cases. internal/projectdefaults/defaults_test.go TestProjectDefaultsFileOutsideFramework requires the file to live outside .ckeletin/. TestRootAppliesEmbeddedDefaultsBeforeConfigFile requires the apply call to sit after SetDefaults and before viper.ReadInConfig.\n",
       "violation_tests": []
+    },
+    "CKSPEC-UPD-005": {
+      "checks": [
+        "go test -count=1 -timeout 180s -run 'TestFrameworkLocalDiff_(CommitOnlyFramework|FailedValidationNeverCommits|UncommittedStops)$' ./test/integration"
+      ],
+      "enforcement_level": "test",
+      "evidence": "The updater restricts its commit to managed paths. Failed validation leaves the candidate for inspection and blocks a blind retry. The PR suite verifies the restored index and running application after an interrupted checkout and after failed validation.\n",
+      "status": "met",
+      "violation_evidence": "test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_CommitOnlyFramework stages unrelated work. TestFrameworkLocalDiff_FailedValidationNeverCommits requires HEAD to remain unchanged on failure.\n",
+      "violation_tests": []
     }
   },
-  "spec_version": "0.14.0",
+  "spec_version": "0.15.0",
   "summary": {
     "deferred": 0,
-    "met": 46,
+    "met": 48,
     "partial": 0,
     "passed": true,
-    "total": 46
+    "total": 48
   }
 }

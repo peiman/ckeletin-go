@@ -482,6 +482,20 @@ func TestRemovePkgDirectory(t *testing.T) {
 }
 
 func TestRemoveFrameworkOnlyArtifacts(t *testing.T) {
+	t.Run("keeps application CI and drops the upstream acceptance workflow", func(t *testing.T) {
+		root := t.TempDir()
+		workflows := filepath.Join(root, ".github", "workflows")
+		require.NoError(t, os.MkdirAll(workflows, 0750))
+		reference := filepath.Join(workflows, "consumer.yml")
+		application := filepath.Join(workflows, "ci.yml")
+		require.NoError(t, os.WriteFile(reference, []byte("name: Consumer acceptance"), 0600))
+		require.NoError(t, os.WriteFile(application, []byte("name: CI"), 0600))
+
+		require.NoError(t, removeFrameworkOnlyArtifacts(root))
+		assert.NoFileExists(t, reference)
+		assert.FileExists(t, application)
+	})
+
 	t.Run("removes conformance tests and mapping", func(t *testing.T) {
 		tmpDir := t.TempDir()
 

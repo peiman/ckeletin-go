@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The upstream PR check exercises fresh and released applications, update retries and interrupted checkout recovery against the proposed commit. The conformance report covers spec 0.15.0.
+
 - **A "built with ckeletin-go" credit.** The image, the copy-paste lines, and the project list are in the README and `SHOWCASE.md`. A new project keeps the credit. The link still points at ckeletin-go.
 
 ### Fixed

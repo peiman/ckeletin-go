@@ -322,3 +322,19 @@ This workflow:
 1. Runs `task ckeletin:update:dry-run` to detect available updates
 2. If updates exist, runs `task ckeletin:update:check-compatibility` to test build
 3. Creates a GitHub issue with the diff and compatibility status
+
+## Recovering an interrupted update
+
+Start with a clean framework and clean update-owned support files. Record the
+current commit before applying an update. If the updater stops, confirm it
+has exited. Save the worktree and index before repairing anything. Inspect
+both staged and unstaged changes against that commit. If HEAD advanced,
+review the commit before deciding what to keep.
+
+If HEAD is unchanged, restore **only paths the updater changed** from the
+recorded commit in both the index and worktree. At framework checkout this
+is `.ckeletin/`. Later steps can also affect `go.mod`, `go.sum` and
+`.go-arch-lint.yml`. Inspect any untracked files separately. Preserve prior
+edits, unrelated staged work and drafts. Rerun `task check` and a familiar
+application command before trying another update. The discard option does
+not repair a partial checkout.

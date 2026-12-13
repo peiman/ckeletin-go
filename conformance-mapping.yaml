@@ -13,7 +13,7 @@
 # Simple commands with no special characters may stay as plain double-quoted
 # one-liners (e.g. "task validate:layering").
 
-spec_version: "0.14.0"
+spec_version: "0.15.0"
 
 requirements:
   # ═══════════════════════════════════════════════════════════════
@@ -361,7 +361,7 @@ requirements:
       code is walked and flagged, or breaks the scan).
 
   # ═══════════════════════════════════════════════════════════════
-  # Testing (CKSPEC-TEST-001 through CKSPEC-TEST-004)
+  # Testing (CKSPEC-TEST-001 through CKSPEC-TEST-005)
   # ═══════════════════════════════════════════════════════════════
 
   CKSPEC-TEST-001:
@@ -423,6 +423,22 @@ requirements:
       Whether a commit atomically pairs a test with its implementation is
       a review judgment over commit contents, not a mechanically
       decidable property. Mandated by AGENTS.md and enforced at review.
+
+  CKSPEC-TEST-005:
+    title: "Exercise the candidate in a generated application"
+    status: met
+    enforcement_level: test
+    evidence: >
+      The Consumer acceptance PR job passes the checked-out head to the pinned
+      shared suite. It initializes a fresh application and exercises previously
+      released updaters, nested commands, project defaults and failure recovery.
+    checks:
+      - "go test -count=1 -run '^TestConsumerAcceptancePR$' ./test/conformance"
+    violation_tests: []
+    violation_evidence: >
+      test/conformance/consumer_test.go TestConsumerAcceptancePR
+      rejects a missing runner, a floating runner reference or the wrong checkout.
+      The shared suite rejects a mismatched commit and a broken update.
 
   # ═══════════════════════════════════════════════════════════════
   # Output (CKSPEC-OUT-001 through CKSPEC-OUT-005)
@@ -843,7 +859,7 @@ requirements:
       Removing the reference-style compare links fails the grep check.
 
   # ═══════════════════════════════════════════════════════════════
-  # Framework updates (CKSPEC-UPD-001 through CKSPEC-UPD-004)
+  # Framework updates (CKSPEC-UPD-001 through CKSPEC-UPD-005)
   # ═══════════════════════════════════════════════════════════════
 
   CKSPEC-UPD-001:
@@ -968,3 +984,20 @@ requirements:
       outside .ckeletin/. TestRootAppliesEmbeddedDefaultsBeforeConfigFile
       requires the apply call to sit after SetDefaults and before
       viper.ReadInConfig.
+
+  CKSPEC-UPD-005:
+    title: "Preserve consumer work and make updates recoverable"
+    status: met
+    enforcement_level: test
+    evidence: >
+      The updater restricts its commit to managed paths. Failed validation
+      leaves the candidate for inspection and blocks a blind retry. The PR
+      suite verifies the restored index and running application after an
+      interrupted checkout and after failed validation.
+    checks:
+      - "go test -count=1 -timeout 180s -run 'TestFrameworkLocalDiff_(CommitOnlyFramework|FailedValidationNeverCommits|UncommittedStops)$' ./test/integration"
+    violation_tests: []
+    violation_evidence: >
+      test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_CommitOnlyFramework
+      stages unrelated work. TestFrameworkLocalDiff_FailedValidationNeverCommits
+      requires HEAD to remain unchanged on failure.
