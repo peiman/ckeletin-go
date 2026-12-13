@@ -435,6 +435,16 @@ func TestFrameworkLocalDiff_TaskfileCallsGuardBeforeCheckout(t *testing.T) {
 		"update must run the guard before it deletes the framework tree")
 	assert.Less(t, strings.Index(update, "git rm -r"), strings.Index(update, "git checkout"),
 		"update must remove the local tree before checkout so extra files do not survive")
+	// Task's built-in mktemp can return a Unix-only /tmp on Windows. The
+	// guard, preview and build must all share native absolute paths.
+	for _, section := range []string{update, compat} {
+		assert.NotContains(t, section, "$(mktemp")
+	}
+	assert.Equal(t, 2, strings.Count(update, "{{._UPDATE_MKTEMP}}"))
+	assert.Contains(t, compat, "{{._UPDATE_MKTEMP}} -d")
+	// The native Task tar treats -C as an input file on Windows.
+	assert.Contains(t, compat, "bash -eo pipefail -c")
+	assert.NotContains(t, compat, "tar -xf - -C")
 	assert.Contains(t, update, "discard_local")
 	assert.Contains(t, update, `"discarded":%s`)
 	assert.NotContains(t, dry, "git checkout")
@@ -558,6 +568,13 @@ func TestFrameworkLocalDiff_FailedPreparationNeverCommits(t *testing.T) {
 		t.Skip("requires task and local repositories")
 	}
 	upstream, dir := setupFrameworkFixture(t, true)
+	// Exercise the JSON result with Windows line endings even on Unix.
+	attrs := filepath.Join(dir, ".git", "info", "attributes")
+	require.NoError(t, os.MkdirAll(filepath.Dir(attrs), 0o755))
+	require.NoError(t, os.WriteFile(attrs, []byte(".ckeletin/VERSION text eol=crlf\n"), 0o644))
+	writeVersion(t, dir, "0.2.0\r")
+	nudgeRunGit(t, dir, "add", ".ckeletin/VERSION")
+	require.Empty(t, gitPorcelain(t, dir))
 	root := filepath.Join(upstream, ".ckeletin")
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "pkg", "config"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "pkg", "config", "config.go"), []byte("package config\n"), 0o644))

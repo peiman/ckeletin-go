@@ -9,6 +9,11 @@ name: Reusable Test Matrix
 on:
   workflow_call:
     inputs:
+      consumer:
+        description: Run the focused consumer checks against the submitted head
+        required: false
+        default: false
+        type: boolean
       os:
         description: Runner OS to test on (e.g. ubuntu-latest, macos-latest, windows-latest)
         required: true
@@ -30,6 +35,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
@@ -111,7 +119,20 @@ jobs:
           fi
           echo "$INSTALL_DIR" >> "$GITHUB_PATH"
 
+      - name: Verify the updater and offline conformance fixture
+        if: inputs.consumer
+        shell: bash
+        run: |
+          yq --version
+          go test -count=1 -run '^(TestConformRequiresEveryStatusMet|TestFrameworkLocalDiff_.*)$' ./test/conformance ./test/integration
+
+      - uses: peiman/ckeletin/.github/actions/consumer@f3cdda1ae58239bf9a77bb894c8b44214368095e
+        if: inputs.consumer
+        with:
+          suite: native
+
       - name: Cache Dev Tools (pinned versions)
+        if: inputs.consumer == false
         id: cache-devtools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -128,19 +149,21 @@ jobs:
         shell: pwsh
 
       - name: Install Pinned Tools
-        if: steps.cache-devtools.outputs.cache-hit != 'true'
+        if: inputs.consumer == false && steps.cache-devtools.outputs.cache-hit != 'true'
         run: task setup:pinned
 
       - name: Install Latest Tools (always fresh)
+        if: inputs.consumer == false
         run: task setup:latest
 
       - name: Build
+        if: inputs.consumer == false
         run: task build
 
       - name: Run Tests with Race Detection (Unix)
-        if: runner.os != 'Windows'
+        if: inputs.consumer == false && runner.os != 'Windows'
         run: task test:race
 
       - name: Run Tests (Windows - no race detector)
-        if: runner.os == 'Windows'
+        if: inputs.consumer == false && runner.os == 'Windows'
         run: task test
