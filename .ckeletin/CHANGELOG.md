@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- `task ckeletin:update` reports `prepare_failed` and `committed: false` when checkout, rewriting, dependency resolution, generation, migration or staging fails.
+
 - Compatibility checks build a temporary copy. Updates preserve application JSON files and unrelated staged work, and validate before committing. Conformance rejects unmet requirements and spec version drift.
 
 ### Added

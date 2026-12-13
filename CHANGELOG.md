@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `task ckeletin:update` reports `prepare_failed` and `committed: false` when checkout, rewriting, dependency resolution, generation, migration or staging fails.
+
 - Framework updates preserve application files and staged work. The UI records JSON payloads in the audit log and records success only after writing the output. Conformance rejects unmet requirements and spec version drift.
 
 - **Framework logging and the reference root.** JSON mode records status and result lines in the log file. `Ask` requires a newline. A log line has each key once. An empty file level is debug. Two processes can share a log file. A panic keeps its stack in the log file. The console time format uses the product prefix. A display can hold the console. `SetEnvPrefix`, `SetStartupCheck`, `SetConfigStatusLevel`, and `SetExtendedRootFlags` are how an application adopts the reference root.
