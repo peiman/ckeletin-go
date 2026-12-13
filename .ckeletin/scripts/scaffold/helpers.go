@@ -40,6 +40,7 @@ func removePkgDirectory(projectRoot string) error {
 // and the conformance mapping plus its generated report.
 func removeFrameworkOnlyArtifacts(projectRoot string) error {
 	artifacts := []string{
+		".github/workflows/consumer.yml",
 		"test/conformance",
 		"conformance-mapping.yaml",
 		"conformance-report.json",

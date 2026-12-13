@@ -326,6 +326,10 @@ See [Framework Update Guide](docs/framework-updates.md) for the safe update work
 
 ## Contributing
 
+The Consumer acceptance PR check builds this commit in a new application and
+exercises updates from released projects. See the [shared suite](https://github.com/peiman/ckeletin/tree/main/acceptance)
+and [recovery steps](docs/framework-updates.md#recovering-an-interrupted-update).
+
 1. Fork & create a feature branch
 2. Make changes, run `task check`
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org/) format
