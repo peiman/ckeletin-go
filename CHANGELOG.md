@@ -7,19 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-13
+
 ### Security
 
 - **Go toolchain bumped to 1.26.12**: `.go-version` and `go.mod` pick up GO-2026-7052 in `net/http`. `govulncheck` reported it as reachable on 1.26.11 after the Charm patch bump. CI installs this version from `.go-version`.
 
 ### Changed
 
-- The README says the version badge is the application release, and names framework 0.2.22. The "built with" credit sits after the project story.
+- The README says the version badge is the application release, and names framework 0.2.23. The "built with" credit sits after the project story.
 
 ### Added
 
 - The upstream PR check exercises fresh and released applications, update retries and interrupted checkout recovery against the proposed commit. The conformance report covers spec 0.15.0.
 
 - **A "built with ckeletin-go" credit.** The image, the copy-paste lines, and the project list are in the README and `SHOWCASE.md`. A new project keeps the credit. The link still points at ckeletin-go.
+
+- **`task release:framework` writes the framework version.** Feature commits leave notes under `[Unreleased]` and do not edit `.ckeletin/VERSION`. The command bumps that version, moves the notes under the new heading, commits, and tags `framework-vX.Y.Z`. `push=1` publishes the commit and the tag. App tags stay `vX.Y.Z` and are what publish binaries.
 
 ### Fixed
 
@@ -33,31 +37,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Framework output checks and prompts.** The output allowlist rejects a repeated path and `count=0`, ignores comments, and catches writes to stderr. It always reads `.ckeletin-output-allowlist`. `output.Ask` reads one answer on a terminal and refuses otherwise. An audit record of a result or status write keeps at most 4096 bytes.
 
-### Added
+- **A lint failure with no file location shows the tool's own message.** A loader or cache error from `golangci-lint` names no `.go` file. The check used to report only "found issues".
 
-- **`task release:framework` writes the framework version.** Feature commits leave notes under `[Unreleased]` and do not edit `.ckeletin/VERSION`. The command bumps that version, moves the notes under the new heading, commits, and tags `framework-vX.Y.Z`. `push=1` publishes the commit and the tag. App tags stay `vX.Y.Z` and are what publish binaries.
+- **Framework 0.2.19**: a rendered error that returns nil is audited. An output allowlist line without a pin fails. `ckeletin:update commit=false` still runs the build and the tests.
+
+## [0.13.5] - 2026-11-23
+
+### Fixed
+
+- **Framework 0.2.18**: usage errors keep their real message when an output alias sits below the root. Env-driven JSON mode covers those errors. A success envelope no longer hides a later error. `ckeletin:update` does not skip hooks. The Windows test job waits 40 minutes.
+
+## [0.13.4] - 2026-11-23
+
+### Fixed
+
+- **Framework 0.2.17**: `--format` (an alias of `--output`) drives logger silence, and alias text shows warnings when config says json. A command that renders `status: error` exits non-zero; a rendered success exits 0. `--output json` on a parse error prints one JSON envelope with `command` null. An unknown command in text mode prints only `Error: …`. A panic becomes that same error document and a non-zero exit. Shadow lines are not copied to stderr at debug. `output.Setup` is the derived-app wiring. `output.Coded` sets `error.code`. An empty console-time-format environment variable clears the timestamp. The output-pattern check does not skip every directory named `ui`.
+
+## [0.13.3] - 2026-11-23
+
+### Fixed
+
+- **Framework 0.2.16**: the audit-file test closes the log before Windows deletes its temp directory.
+
+## [0.13.2] - 2026-11-23
+
+### Fixed
+
+- **Framework 0.2.15**: a second logger init closes the previous audit file, and the post-update migration writes LF line endings.
+
+## [0.13.1] - 2026-11-23
+
+### Fixed
+
+- **Framework 0.2.14**: restoring the logger closes the audit file, so Windows can delete a test directory. The framework changelog check ignores Git's CRLF warning. The post-update migration prints UTF-8 on Windows.
+
+## [0.13.0] - 2026-11-23
+
+### Added
 
 - **Framework 0.2.3**: `task ckeletin:update` stops when `.ckeletin/` has uncommitted changes or a committed local difference, shows the diff, and does not replace the tree. `discard_local=1` discards a committed difference and says so. Project defaults belong in `internal/projectdefaults/ckeletin-project.toml`, outside `.ckeletin/`, and override only the framework default.
 
 - **Framework 0.2.2**: `task validate:commands:baseline` records a project's existing long `run*` functions in `.ckeletin-command-baseline`, so a project can adopt the 35-line limit and then shrink them one at a time. Recorded functions warn; growth, stale entries and new long functions fail. See ADR-001.
-
-### Fixed
-
-- **A lint failure with no file location shows the tool's own message.** A loader or cache error from `golangci-lint` names no `.go` file. The check used to report only "found issues".
-
-- **Framework 0.2.17**: `--format` (an alias of `--output`) drives logger silence, and alias text shows warnings when config says json. A command that renders `status: error` exits non-zero; a rendered success exits 0. `--output json` on a parse error prints one JSON envelope with `command` null. An unknown command in text mode prints only `Error: …`. A panic becomes that same error document and a non-zero exit. Shadow lines are not copied to stderr at debug. `output.Setup` is the derived-app wiring. `output.Coded` sets `error.code`. An empty console-time-format environment variable clears the timestamp. The output-pattern check does not skip every directory named `ui`.
-
-- **Framework 0.2.16**: the audit-file test closes the log before Windows deletes its temp directory.
-
-- **Framework 0.2.15**: a second logger init closes the previous audit file, and the post-update migration writes LF line endings.
-
-- **Framework 0.2.14**: restoring the logger closes the audit file, so Windows can delete a test directory. The framework changelog check ignores Git's CRLF warning. The post-update migration prints UTF-8 on Windows.
-
-### Fixed
-
-- **Framework 0.2.19**: a rendered error that returns nil is audited. An output allowlist line without a pin fails. `ckeletin:update commit=false` still runs the build and the tests.
-
-- **Framework 0.2.18**: usage errors keep their real message when an output alias sits below the root. Env-driven JSON mode covers those errors. A success envelope no longer hides a later error. `ckeletin:update` does not skip hooks. The Windows test job waits 40 minutes.
 
 ### Changed
 
@@ -76,24 +96,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Framework 0.2.11**: `task check` runs the framework changelog gate before the binary prints `All N Checks Passed`. A missing `.ckeletin/CHANGELOG.md` entry fails the command without a green summary.
+
 - **Framework 0.2.10**: `mkdir -p … || return` is not a lock. `mkdir -p` succeeds when the directory already exists. `--parents` and a short cluster such as `-pm` are the same. `mkdir "$LOCK" || exit` and `if mkdir "$LOCK"` are still locks. `mkdir -p` of a path named like a lock is still flagged.
+
 - **Framework 0.2.9**: the license check and the license report export `GOROOT` from `go env GOROOT` before they run `go-licenses`. A module whose toolchain is newer than the Go that built the tool no longer fails with "Package fmt does not have module info".
+
 - **Framework 0.2.9**: `task ckeletin:check:release:drift` reports a GoReleaser config that is valid but deprecated as deprecated. GoReleaser v2.15 exits 1 for that case. A config goreleaser rejects is still invalid.
+
 - **Framework 0.2.9**: the framework changelog gate ignores `.ckeletin/cache/`. `task check` rewrites `.ckeletin/cache/.last-update-check`, and that stamp is not a framework change. The directory stays gitignored.
+
 - **Framework 0.2.8**: `task check` flags a shell script that uses `mkdir` as a lock. Two concurrent `mkdir` calls can both succeed on ubuntu-26.04. The check names the noclobber replacement. Creating a directory with `mkdir -p` still passes.
+
 - **Framework 0.2.8**: `task test:scaffold` allows 40 minutes. The scaffold tests run two nested `task check`s, which do not finish inside Go's 10 minute default.
+
 - **Framework 0.2.7**: the update notice reads the upstream version on Windows. Git Bash was rewriting the `git show` argument, so the notice stayed silent even after a successful fetch.
+
 - **Framework 0.2.6**: a CRLF checkout is not a local framework edit, so `task ckeletin:update` no longer stops on line endings alone. The update notice no longer wraps `git fetch` in Windows `timeout.exe`, which skipped the fetch and left the notice silent.
+
 - The nightly and release test matrix installs yq 4.53.3, including on Windows, because the evidence-count check calls it.
+
 - **Framework 0.2.5**: adding a project config key no longer fails the framework changelog gate. Regenerating `.ckeletin/pkg/config/keys_generated.go` is not a framework change. Any other change under `.ckeletin/` still needs a changelog edit.
+
 - On `main`, CI keeps the `task check` output and the structure test reads that file. The full check runs once.
+
 - Conformance evidence no longer states how many requirement IDs are mapped. `task conform` rejects a handwritten count, including one that still matches, so the sentence cannot go stale when a requirement is added.
+
 - Global `--help` and `catalog` show a project default from `internal/projectdefaults/ckeletin-project.toml` on the root flags (`--log-level`, `--output`, and the other registry-backed global flags). Bare `--version` stays text unless `--output json` is passed. `--config` and `--config-path-mode` are unchanged. A flag, an environment variable, or a config file still wins.
+
 - Command `--help` shows a project default from `internal/projectdefaults/ckeletin-project.toml` as the flag default. `dev config` reports that value as the default. Generated config docs do the same. A flag, an environment variable, or a config file still wins.
+
 - **Framework 0.2.4**: a config file mode of 0644 no longer prints a permissions note at Info on every command. The note is Debug. Group-writable still warns. World-writable is still an error.
+
 - **Framework 0.2.4**: golangci-lint is pinned to v2.15.0. A project overrides any tool pin with `CKELETIN_TOOL_<NAME>` in its own Taskfile, or on the task command line. Unset, the framework default is used. An update still replaces `.ckeletin/Taskfile.yml`.
+
 - **Framework 0.2.4**: a framework update leaves a Go file marked `ckeletin:keep-upstream-names` unchanged, so the rename tools' fixtures keep the upstream module path. The test tasks run `.ckeletin/scripts` by path.
+
 - **Framework 0.2.4**: `docs config` and `config.schema.json` publish a project default from `internal/projectdefaults/ckeletin-project.toml`. The registry keeps the framework default.
+
 - **Framework 0.2.4**: a config option with `NoFlag` is config file or environment only. It stays in the registry and the generated docs, and flag registration does not create a flag for it.
 
 ## [0.12.0] - 2026-10-16
@@ -667,7 +706,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test coverage setup
 - Error logging improvements
 
-[Unreleased]: https://github.com/peiman/ckeletin-go/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/peiman/ckeletin-go/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/peiman/ckeletin-go/compare/v0.13.5...v0.14.0
+[0.13.5]: https://github.com/peiman/ckeletin-go/compare/v0.13.4...v0.13.5
+[0.13.4]: https://github.com/peiman/ckeletin-go/compare/v0.13.3...v0.13.4
+[0.13.3]: https://github.com/peiman/ckeletin-go/compare/v0.13.2...v0.13.3
+[0.13.2]: https://github.com/peiman/ckeletin-go/compare/v0.13.1...v0.13.2
+[0.13.1]: https://github.com/peiman/ckeletin-go/compare/v0.13.0...v0.13.1
+[0.13.0]: https://github.com/peiman/ckeletin-go/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/peiman/ckeletin-go/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/peiman/ckeletin-go/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/peiman/ckeletin-go/compare/v0.9.1...v0.10.0

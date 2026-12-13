@@ -7,6 +7,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-13
+
 ### Fixed
 
 - Framework preview and update now create native temporary paths on Windows. Preview uses the system tar, and update reports emit valid JSON with CRLF version files.
