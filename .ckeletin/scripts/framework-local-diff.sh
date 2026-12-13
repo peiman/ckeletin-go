@@ -165,8 +165,14 @@ fi
 # The current version must still match the tip. Once a newer version
 # lands, use the mainline commit that introduced the installed version.
 # Later development commits can carry that same VERSION until release.
-upstream=ckeletin-upstream/main
-tip_version=$(git show "$upstream:.ckeletin/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
+# Git Bash can convert remote/branch:path to a Windows path list.
+# Resolve the ref first so every git show uses a commit ID.
+upstream=$(git rev-parse --verify refs/remotes/ckeletin-upstream/main) || stop_for unknown_version
+tip_version=$(git show "$upstream:.ckeletin/VERSION" 2>/dev/null | tr -d '[:space:]') || stop_for unknown_version
+if [ -z "$tip_version" ]; then
+	echo "Upstream .ckeletin/VERSION is empty."
+	stop_for unknown_version
+fi
 match=
 if [ "$tip_version" = "$from_version" ]; then
 	match=$upstream

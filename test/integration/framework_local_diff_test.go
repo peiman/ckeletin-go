@@ -604,6 +604,21 @@ func TestFrameworkLocalDiff_FailedPreparationNeverCommits(t *testing.T) {
 	assert.Equal(t, "mine\n", string(contents))
 }
 
+func TestFrameworkLocalDiff_MissingUpstreamVersionStops(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires local repositories")
+	}
+	upstream, dir := setupDerived(t)
+	nudgeRunGit(t, upstream, "rm", ".ckeletin/VERSION")
+	nudgeRunGit(t, upstream, "commit", "-m", "Remove upstream version")
+	head := gitHead(t, dir)
+	out, code := runLocalDiff(t, dir, "--mode", "update", "--discard", "1")
+	require.Equal(t, 1, code, out)
+	assertStopped(t, localDiffResult(t, out), "unknown_version", "0.2.0")
+	assert.Equal(t, head, gitHead(t, dir))
+	assert.Empty(t, gitPorcelain(t, dir))
+}
+
 func TestFrameworkLocalDiff_ReleasedBaseline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("requires task and local repositories")
