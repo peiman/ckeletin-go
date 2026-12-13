@@ -176,6 +176,10 @@ You're running `task ckeletin:update` in the original ckeletin-go repository, no
 
 No changes between your `.ckeletin/` and upstream. Nothing to do.
 
+### Preparation fails during an update
+
+A failure while replacing or preparing the framework prints `CKELETIN_UPDATE_RESULT` with `status` set to `prepare_failed` and `committed` set to `false`. A partial update may include staged and unstaged changes. Inspect both in `.ckeletin/`, `go.mod`, `go.sum` and `.go-arch-lint.yml` before retrying. Preserve any unrelated work in the index.
+
 ### Build fails after update
 
 1. Read the build error output carefully

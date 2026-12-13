@@ -211,16 +211,23 @@ tasks:
         # Capture old version for changelog diff
         OLD_VERSION=$(cat .ckeletin/VERSION 2>/dev/null || echo "unknown")
 
+        NEW_VERSION=unknown
+        prepare_failed() {
+          echo "Framework preparation failed. Inspect staged and unstaged changes before retrying."
+          printf 'CKELETIN_UPDATE_RESULT={"status":"prepare_failed","from":"%s","to":"%s","committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+          exit 1
+        }
+
         echo "   Applying framework update ($UPDATE_TARGET)..."
         # checkout alone leaves files that exist only in the local tree.
-        git rm -r --quiet -- .ckeletin
-        git checkout "$CHECKOUT_REF" -- .ckeletin/
+        git rm -r --quiet -- .ckeletin || prepare_failed
+        git checkout "$CHECKOUT_REF" -- .ckeletin/ || prepare_failed
 
         # Capture new version for changelog diff
         NEW_VERSION=$(cat .ckeletin/VERSION 2>/dev/null || echo "unknown")
 
         echo "   Updating module paths (AST-based import rewriting)..."
-        go run ./.ckeletin/scripts/rewrite-imports/ -old "$UPSTREAM_MODULE" -new "$CURRENT_MODULE" -dir .ckeletin
+        go run ./.ckeletin/scripts/rewrite-imports/ -old "$UPSTREAM_MODULE" -new "$CURRENT_MODULE" -dir .ckeletin || prepare_failed
 
         # Re-apply the names task init wrote. Checkout brings the upstream
         # module path and binary name back into markdown, YAML, and Go files
@@ -232,20 +239,20 @@ tasks:
         if [ -n "$CURRENT_NAME" ] && [ "$CURRENT_NAME" != "$UPSTREAM_NAME" ]; then
           echo "   Updating derived names ($UPSTREAM_NAME → $CURRENT_NAME)..."
           bash .ckeletin/scripts/rewrite-derived-names.sh \
-            "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$UPSTREAM_NAME" "$CURRENT_NAME" .ckeletin
+            "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$UPSTREAM_NAME" "$CURRENT_NAME" .ckeletin || prepare_failed
         fi
 
         echo "   Updating module dependencies..."
-        go mod tidy
+        go mod tidy || prepare_failed
 
         # The public generate task also formats application files. Only format
         # the generated framework file here.
         if [ -f .ckeletin/scripts/generate-config-constants.go ] && [ -d .ckeletin/pkg/config ]; then
-          CKELETIN_CONSTANTS_OUT=.ckeletin/pkg/config/keys_generated.go go run .ckeletin/scripts/generate-config-constants.go
-          gofmt -w .ckeletin/pkg/config/keys_generated.go
+          CKELETIN_CONSTANTS_OUT=.ckeletin/pkg/config/keys_generated.go go run .ckeletin/scripts/generate-config-constants.go || prepare_failed
+          gofmt -w .ckeletin/pkg/config/keys_generated.go || prepare_failed
         fi
         if [ -f .ckeletin/scripts/migrate-post-update.sh ]; then
-          bash .ckeletin/scripts/migrate-post-update.sh
+          bash .ckeletin/scripts/migrate-post-update.sh || prepare_failed
         fi
 
         # Use the same explicit paths at every step. Other staged work stays staged.
@@ -255,7 +262,7 @@ tasks:
             set -- "$@" "$file"
           fi
         done
-        git add -- "$@"
+        git add -- "$@" || prepare_failed
         if git diff --cached --quiet -- "$@"; then
           echo "✅ Framework is already up-to-date!"
           printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"

@@ -552,3 +552,37 @@ func TestFrameworkLocalDiff_FailedValidationNeverCommits(t *testing.T) {
 	assert.Equal(t, old, gitHead(t, dir))
 	assert.Equal(t, false, localDiffResult(t, string(out))["committed"])
 }
+
+func TestFrameworkLocalDiff_FailedPreparationNeverCommits(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	root := filepath.Join(upstream, ".ckeletin")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "pkg", "config"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "pkg", "config", "config.go"), []byte("package config\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "scripts", "generate-config-constants.go"),
+		[]byte("//go:build ignore\n\npackage main\nfunc main(){ panic(\"broken generator\") }\n"), 0o644))
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	old := gitHead(t, dir)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("mine\n"), 0o644))
+	nudgeRunGit(t, dir, "add", "notes.txt")
+	cmd := exec.Command("task", "--silent", "ckeletin:update")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	out, err := cmd.CombinedOutput()
+	require.Error(t, err, string(out))
+	require.Contains(t, string(out), "broken generator")
+	assert.Equal(t, old, gitHead(t, dir))
+	assert.Equal(t, 1, strings.Count(string(out), "CKELETIN_UPDATE_RESULT="))
+	result := localDiffResult(t, string(out))
+	assert.Equal(t, "prepare_failed", result["status"])
+	assert.Equal(t, "0.2.0", result["from"])
+	assert.Equal(t, "0.3.0", result["to"])
+	assert.Equal(t, false, result["committed"])
+	assert.Equal(t, false, result["discarded"])
+	staged := exec.Command("git", "show", ":notes.txt")
+	staged.Dir = dir
+	contents, err := staged.Output()
+	require.NoError(t, err)
+	assert.Equal(t, "mine\n", string(contents))
+}
