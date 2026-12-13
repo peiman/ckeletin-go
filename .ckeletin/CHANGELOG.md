@@ -9,7 +9,7 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
-- Framework preview and update now create native temporary paths on Windows, including when the path contains spaces.
+- Framework preview and update now create native temporary paths on Windows. Preview uses the system tar, and update reports emit valid JSON with CRLF version files.
 
 - `task init` removes the upstream consumer acceptance workflow before rewriting repository names. Application CI remains in place.
 

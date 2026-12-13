@@ -126,6 +126,11 @@ jobs:
           yq --version
           go test -count=1 -run '^(TestConformRequiresEveryStatusMet|TestFrameworkLocalDiff_.*)$' ./test/conformance ./test/integration
 
+      - uses: peiman/ckeletin/.github/actions/consumer@f3cdda1ae58239bf9a77bb894c8b44214368095e
+        if: inputs.consumer
+        with:
+          suite: native
+
       - name: Cache Dev Tools (pinned versions)
         if: inputs.consumer == false
         id: cache-devtools

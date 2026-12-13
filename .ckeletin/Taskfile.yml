@@ -217,8 +217,11 @@ tasks:
           exit 1
         fi
 
-        # Capture old version for changelog diff
-        OLD_VERSION=$(cat .ckeletin/VERSION 2>/dev/null || echo "unknown")
+        # A Windows checkout may have CRLF. A raw CR invalidates result JSON.
+        framework_version() {
+          tr -d '[:space:]' < .ckeletin/VERSION 2>/dev/null || echo "unknown"
+        }
+        OLD_VERSION=$(framework_version)
 
         NEW_VERSION=unknown
         prepare_failed() {
@@ -233,7 +236,7 @@ tasks:
         git checkout "$CHECKOUT_REF" -- .ckeletin/ || prepare_failed
 
         # Capture new version for changelog diff
-        NEW_VERSION=$(cat .ckeletin/VERSION 2>/dev/null || echo "unknown")
+        NEW_VERSION=$(framework_version)
 
         echo "   Updating module paths (AST-based import rewriting)..."
         go run ./.ckeletin/scripts/rewrite-imports/ -old "$UPSTREAM_MODULE" -new "$CURRENT_MODULE" -dir .ckeletin || prepare_failed
@@ -430,8 +433,12 @@ tasks:
         PREVIEW=$({{._UPDATE_MKTEMP}} -d)
         trap 'rm -rf "$PREVIEW"' EXIT
         mkdir "$PREVIEW/project"
-        tar --exclude='./.git' --exclude='./.ckeletin' -cf - . | tar -xf - -C "$PREVIEW/project"
-        git archive "$CHECKOUT_REF" .ckeletin | tar -xf - -C "$PREVIEW/project"
+        # Use the system tar on both sides. Task's built-in tar on Windows
+        # misreads extraction options. Propagate errors from either process.
+        bash -eo pipefail -c '
+          tar --exclude="./.git" --exclude="./.ckeletin" -cf - . | (cd "$1" && tar -xf -)
+          git archive "$2" .ckeletin | (cd "$1" && tar -xf -)
+        ' preview "$PREVIEW/project" "$CHECKOUT_REF"
         cd "$PREVIEW/project"
 
         # Rewrite imports — require AST rewriter (no sed fallback)

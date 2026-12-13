@@ -3,6 +3,7 @@ package conformance
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,5 +27,9 @@ func TestConsumerAcceptancePR(t *testing.T) {
 	assert.Contains(t, string(matrix), "TestConformRequiresEveryStatusMet")
 	assert.Contains(t, workflow, "ref: ${{ github.event.pull_request.head.sha || github.sha }}")
 	assert.Contains(t, workflow, "persist-credentials: false")
-	assert.Regexp(t, `(?m)^ +- uses: peiman/ckeletin/\.github/actions/consumer@[0-9a-f]{40}$`, workflow)
+	runner := regexp.MustCompile(`(?m)^ +- uses: (peiman/ckeletin/\.github/actions/consumer@[0-9a-f]{40})$`)
+	pin := runner.FindStringSubmatch(workflow)
+	require.Len(t, pin, 2)
+	assert.Contains(t, string(matrix), pin[1])
+	assert.Contains(t, string(matrix), "suite: native")
 }
