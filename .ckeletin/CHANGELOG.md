@@ -7,6 +7,14 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+## [0.2.24] - 2026-12-13
+
+### Fixed
+
+- When a newer version is available, compare the installed framework with the mainline commit that introduced its version. Later development commits with the same version could falsely flag a clean installation or hide a real edit.
+- Resolve the upstream commit before reading its version on Windows. An unreadable or empty upstream version stops the update.
+- Keep the permissions of `.go-arch-lint.yml` through migration. A dependency path ending in `pkg/**` no longer triggers removal of the local package component.
+
 ## [0.2.23] - 2026-12-13
 
 ### Fixed

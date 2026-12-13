@@ -603,3 +603,111 @@ func TestFrameworkLocalDiff_FailedPreparationNeverCommits(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "mine\n", string(contents))
 }
+
+func TestFrameworkLocalDiff_MissingUpstreamVersionStops(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires local repositories")
+	}
+	upstream, dir := setupDerived(t)
+	nudgeRunGit(t, upstream, "rm", ".ckeletin/VERSION")
+	nudgeRunGit(t, upstream, "commit", "-m", "Remove upstream version")
+	head := gitHead(t, dir)
+	out, code := runLocalDiff(t, dir, "--mode", "update", "--discard", "1")
+	require.Equal(t, 1, code, out)
+	assertStopped(t, localDiffResult(t, out), "unknown_version", "0.2.0")
+	assert.Equal(t, head, gitHead(t, dir))
+	assert.Empty(t, gitPorcelain(t, dir))
+}
+
+func TestFrameworkLocalDiff_ReleasedBaseline(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	nudgeRunGit(t, upstream, "tag", "-a", "framework-v0.2.0", "-m", "Released")
+	require.NoError(t, os.WriteFile(filepath.Join(upstream, ".ckeletin", "future.txt"), []byte("new\n"), 0o644))
+	nudgeRunGit(t, upstream, "add", ".ckeletin/future.txt")
+	nudgeRunGit(t, upstream, "commit", "-m", "Develop the next version")
+
+	// A different tree at the current version is still ambiguous.
+	out, code := runLocalDiff(t, dir, "--mode", "update")
+	require.Equal(t, 1, code, out)
+	assertStopped(t, localDiffResult(t, out), "local_difference", "0.2.0")
+
+	advanceUpstreamVersion(t, upstream, "0.2.1")
+	head := gitHead(t, dir)
+	for _, mode := range []string{"dry-run", "compatibility", "update"} {
+		out, code = runLocalDiff(t, dir, "--mode", mode)
+		assert.Equal(t, 0, code, out)
+		assert.NotContains(t, out, "would stop")
+		assert.NotContains(t, out, "Local framework difference")
+	}
+	assert.Equal(t, head, gitHead(t, dir))
+
+	cmd := exec.Command("task", "--silent", "ckeletin:update")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	body, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(body))
+	report := localDiffResult(t, string(body))
+	assert.Equal(t, "updated", report["status"])
+	assert.Equal(t, false, report["discarded"])
+	assert.FileExists(t, filepath.Join(dir, ".ckeletin", "future.txt"))
+}
+
+func TestFrameworkLocalDiff_LocalEditMatchingUnreleasedCommit(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires local repositories")
+	}
+	upstream, dir := setupDerived(t)
+	for _, repo := range []string{upstream, dir} {
+		require.NoError(t, os.WriteFile(filepath.Join(repo, ".ckeletin", "extra.txt"), []byte("edit\n"), 0o644))
+		nudgeRunGit(t, repo, "add", ".ckeletin/extra.txt")
+		nudgeRunGit(t, repo, "commit", "-m", "Change after release")
+	}
+	advanceUpstreamVersion(t, upstream, "0.2.1")
+	out, code := runLocalDiff(t, dir, "--mode", "update")
+	require.Equal(t, 1, code, out)
+	assertStopped(t, localDiffResult(t, out), "local_difference", "0.2.0")
+}
+
+func TestFrameworkLocalDiff_ArchLintPermissions(t *testing.T) {
+	const vendor = "vendors:\n  upstream:\n    in: example.org/vendor/pkg/**\n"
+	for _, tc := range []struct {
+		name, input, want string
+	}{
+		{"vendor only", vendor, vendor},
+		{"local package", "components:\n  public:\n    in: pkg/**\n" + vendor, "components:\n" + vendor},
+		{"worktree exclusion", "excludeFiles:\n  - vendor/.*\n", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, ".go-arch-lint.yml")
+			require.NoError(t, os.WriteFile(path, []byte(tc.input), 0o640))
+			require.NoError(t, os.Chmod(path, 0o640))
+			original, err := os.Stat(path)
+			require.NoError(t, err)
+			run := func() os.FileInfo {
+				cmd := exec.Command("bash", filepath.Join(localDiffRoot(t), ".ckeletin", "scripts", "migrate-post-update.sh"))
+				cmd.Dir, cmd.Env = dir, localDiffEnv()
+				out, runErr := cmd.CombinedOutput()
+				require.NoError(t, runErr, string(out))
+				info, statErr := os.Stat(path)
+				require.NoError(t, statErr)
+				assert.Equal(t, original.Mode().Perm(), info.Mode().Perm())
+				return info
+			}
+			first := run()
+			if tc.input == tc.want {
+				assert.True(t, os.SameFile(original, first), "no-op must leave the original file in place")
+			}
+			content, err := os.ReadFile(path)
+			require.NoError(t, err)
+			if tc.want == "" {
+				assert.Contains(t, string(content), "/\\.claude/.*")
+			} else {
+				assert.Equal(t, tc.want, string(content))
+			}
+			assert.True(t, os.SameFile(first, run()), "replay must leave the original file in place")
+		})
+	}
+}

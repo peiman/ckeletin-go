@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Framework 0.2.24 checks released installations against their original baseline after a version bump. Replaying an update preserves the permissions of `.go-arch-lint.yml`.
+
 ## [0.14.0] - 2026-12-13
 
 ### Security

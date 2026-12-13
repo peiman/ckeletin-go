@@ -22,15 +22,27 @@ print_generate_command_forwarding() {
 EOF
 }
 
-# Migration 1: Remove stale public component from .go-arch-lint.yml
-# When: pkg/ directory doesn't exist but .go-arch-lint.yml still references it
-if [ ! -d "pkg" ] && [ -f ".go-arch-lint.yml" ] && grep -q "pkg/\*\*" .go-arch-lint.yml; then
+# Keep the original file on a no-op. On a real migration, prepare a
+# replacement alongside it with the original permissions before renaming.
+rewrite_arch_lint() (
+    local file=.go-arch-lint.yml tmp
+    tmp=$(mktemp "$file.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    cp -p "$file" "$tmp"
+    awk "$1" "$file" > "$tmp"
+    if ! cmp -s "$file" "$tmp"; then
+        mv "$tmp" "$file"
+    fi
+)
+
+# Migration 1: Only the local pkg/** component is stale. An upstream
+# vendor such as example.org/project/pkg/** is still needed after init.
+if [ ! -d "pkg" ] && [ -f ".go-arch-lint.yml" ] \
+    && grep -Eq '^[[:space:]]+(-|in:)[[:space:]]+pkg/\*\*[[:space:]]*(#.*)?$' .go-arch-lint.yml; then
     echo "   ✓ Removing stale pkg/** references from .go-arch-lint.yml"
 
     # Remove public component section, commonComponents entry, and deps entry
-    # Uses a temp file for portable sed behavior across macOS and Linux
-    tmpfile=$(mktemp)
-    awk '
+    rewrite_arch_lint '
     /PUBLIC PACKAGES/      { skip=1; next }
     /pkg\/ contains/       { skip=1; next }
     /Do NOT import from/   { skip=1; next }
@@ -45,8 +57,7 @@ if [ ! -d "pkg" ] && [ -f ".go-arch-lint.yml" ] && grep -q "pkg/\*\*" .go-arch-l
     skip                   { next }
     /- public/             { next }
     { print }
-    ' .go-arch-lint.yml > "$tmpfile"
-    mv "$tmpfile" .go-arch-lint.yml
+    '
 fi
 
 # Migration 2: JSON output types moved from internal/ui to .ckeletin/pkg/output
@@ -138,15 +149,14 @@ if [ -f ".go-arch-lint.yml" ] \
     && grep -q "^excludeFiles:" .go-arch-lint.yml \
     && ! grep -q '\\.claude' .go-arch-lint.yml; then
     echo "   ✓ Excluding .claude/ worktrees from .go-arch-lint.yml"
-    tmpfile=$(mktemp)
-    awk '
+    rewrite_arch_lint '
     { print }
     /^excludeFiles:/ {
         print "  # Claude Code worktrees are nested module checkouts, not part of the"
         print "  # module architecture (scanner-exclusion SSOT: .ckeletin/scripts/lib/check-output.sh)"
         print "  - /\\.claude/.*"
     }
-    ' .go-arch-lint.yml > "$tmpfile" && mv "$tmpfile" .go-arch-lint.yml
+    '
 fi
 
 # Migration 6: generate:command must forward into the framework task.
