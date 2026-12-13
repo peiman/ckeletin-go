@@ -23,7 +23,7 @@
 
 </div>
 
-The version badge is the application release. The framework version a derived project fetches is in `.ckeletin/VERSION`. It is 0.2.22.
+The version badge is the application release. The framework version a derived project fetches is in `.ckeletin/VERSION`. It is 0.2.23.
 
 ---
 
