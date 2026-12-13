@@ -27,6 +27,12 @@ This means you get framework improvements (better validation, new scripts, updat
 
 Before it replaces anything, the update compares your `.ckeletin/` with upstream at the framework version you have now. Names the update rewrites (module path and binary name) are not a local change. Anything else is.
 
+Starting with framework 0.2.24, when upstream has advanced to a new version, the updater uses the first commit on the main branch that introduced your installed version. Later work on the next release can still carry your version number. While upstream reports the same version as your project, a different framework tree still stops the update.
+
+The updater runs from the installed framework. Projects on 0.2.20 through 0.2.22 can still report `local_difference` for an untouched installation. Follow the [migration notes for v0.14.0](https://github.com/peiman/ckeletin-go/releases/tag/v0.14.0) and review any real edits before replacing files. An untouched 0.2.23 installation can upgrade to 0.2.24 without discarding changes.
+
+The migration preserves the current permissions of `.go-arch-lint.yml`. If an earlier migration changed them, restore the intended permissions from your own records.
+
 Uncommitted changes always stop the update. A committed local difference stops the update and the compatibility check. The command prints the difference and does not replace `.ckeletin/`. The dry run prints the difference, says the update would stop, and still changes nothing. It also shows the incoming upstream diff.
 
 ```bash

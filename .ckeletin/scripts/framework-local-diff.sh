@@ -162,17 +162,26 @@ if ! git fetch ckeletin-upstream main; then
 	exit 1
 fi
 
+# The current version must still match the tip. Once a newer version
+# lands, use the mainline commit that introduced the installed version.
+# Later development commits can carry that same VERSION until release.
+upstream=ckeletin-upstream/main
+tip_version=$(git show "$upstream:.ckeletin/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
 match=
-while IFS= read -r rev; do
-	[ -z "$rev" ] && continue
-	ver=$(git show "${rev}:.ckeletin/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
-	if [ "$ver" = "$from_version" ]; then
-		match=$rev
-		break
-	fi
-done <<EOF
-$(git rev-list ckeletin-upstream/main)
+if [ "$tip_version" = "$from_version" ]; then
+	match=$upstream
+else
+	while IFS= read -r rev; do
+		[ -z "$rev" ] && continue
+		ver=$(git show "$rev:.ckeletin/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
+		if [ "$ver" = "$from_version" ]; then
+			match=$rev
+			break
+		fi
+	done <<EOF
+$(git rev-list --first-parent "$upstream" -- .ckeletin/VERSION)
 EOF
+fi
 
 if [ -z "$match" ]; then
 	echo "No commit on ckeletin-upstream/main has .ckeletin/VERSION ${from_version}."
