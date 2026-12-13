@@ -435,6 +435,13 @@ func TestFrameworkLocalDiff_TaskfileCallsGuardBeforeCheckout(t *testing.T) {
 		"update must run the guard before it deletes the framework tree")
 	assert.Less(t, strings.Index(update, "git rm -r"), strings.Index(update, "git checkout"),
 		"update must remove the local tree before checkout so extra files do not survive")
+	// Task's built-in mktemp can return a Unix-only /tmp on Windows. The
+	// guard, preview and build must all share native absolute paths.
+	for _, section := range []string{update, compat} {
+		assert.NotContains(t, section, "$(mktemp")
+	}
+	assert.Equal(t, 2, strings.Count(update, "{{._UPDATE_MKTEMP}}"))
+	assert.Contains(t, compat, "{{._UPDATE_MKTEMP}} -d")
 	assert.Contains(t, update, "discard_local")
 	assert.Contains(t, update, `"discarded":%s`)
 	assert.NotContains(t, dry, "git checkout")

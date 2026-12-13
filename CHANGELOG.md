@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Windows updates use temporary paths shared by Git Bash and Go. The conformance fixture uses local data on every platform. The required consumer check now includes native Windows and macOS updater tests.
+
 - `task ckeletin:update` reports `prepare_failed` and `committed: false` when checkout, rewriting, dependency resolution, generation, migration or staging fails.
 
 - Framework updates preserve application files and staged work. The UI records JSON payloads in the audit log and records success only after writing the output. Conformance rejects unmet requirements and spec version drift.

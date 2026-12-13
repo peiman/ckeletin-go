@@ -7,12 +7,28 @@ permissions:
   contents: read
 
 jobs:
-  consumer:
-    name: Consumer acceptance
+  native:
+    name: Update and conformance tests
     if: github.repository == 'peiman/ckeletin-go'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    uses: ./.github/workflows/reusable-test-matrix.yml
+    with:
+      os: ${{ matrix.os }}
+      consumer: true
+
+  consumer:
+    needs: native
+    name: Consumer acceptance
+    if: always() && github.repository == 'peiman/ckeletin-go'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Require both native consumer checks
+        if: needs.native.result != 'success'
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}

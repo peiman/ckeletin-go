@@ -28,6 +28,13 @@ vars:
     -X '{{._MODULE_PATH}}/cmd.Date={{.DATE}}'
     "
 
+  # Use Git Bash's mktemp on Windows. Task's built-in utility assumes /tmp.
+  # Return a path understood by Task, Git Bash and native Go programs.
+  _UPDATE_MKTEMP: >-
+    bash -c 'set -e; path=$(mktemp "$@");
+    if command -v cygpath >/dev/null 2>&1; then cygpath -m "$path";
+    else printf "%s\n" "$path"; fi' mktemp
+
   # Test output file variables
   TEST_OUTPUT_JSON: "test-output.json"
   COVERAGE_TXT: "coverage.txt"
@@ -172,7 +179,8 @@ tasks:
         if [ -z "$DISCARD_LOCAL" ]; then
           DISCARD_LOCAL=0
         fi
-        DISCARD_RESULT=$(mktemp)
+        DISCARD_RESULT=$({{._UPDATE_MKTEMP}})
+        trap 'rm -f "$DISCARD_RESULT"' EXIT
         bash .ckeletin/scripts/framework-local-diff.sh \
           --mode update \
           --discard "$DISCARD_LOCAL" \
@@ -182,6 +190,7 @@ tasks:
           DISCARDED=true
         fi
         rm -f "$DISCARD_RESULT"
+        trap - EXIT
 
         # Determine update target: pinned version or latest main
         UPDATE_REF="{{.CLI_ARGS}}"
@@ -267,7 +276,7 @@ tasks:
           echo "✅ Framework is already up-to-date!"
           printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
         else
-          BUILD_DIR=$(mktemp -d)
+          BUILD_DIR=$({{._UPDATE_MKTEMP}} -d) || prepare_failed
           trap 'rm -rf "$BUILD_DIR"' EXIT
           if ! go build -o "$BUILD_DIR/" ./...; then
             echo "Build failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
@@ -418,7 +427,7 @@ tasks:
 
         # Build a copy of the actual working files (including local edits).
         # Never check out a candidate into the consumer's index or working tree.
-        PREVIEW=$(mktemp -d)
+        PREVIEW=$({{._UPDATE_MKTEMP}} -d)
         trap 'rm -rf "$PREVIEW"' EXIT
         mkdir "$PREVIEW/project"
         tar --exclude='./.git' --exclude='./.ckeletin' -cf - . | tar -xf - -C "$PREVIEW/project"

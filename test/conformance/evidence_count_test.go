@@ -82,7 +82,8 @@ func TestConformRequiresEveryStatusMet(t *testing.T) {
 	script := filepath.Join(root, ".ckeletin", "scripts", "conform.sh")
 	// Init replaces this literal together with the reference module in the script.
 	write("go.mod", "module github.com/peiman/ckeletin-go\n")
-	write("curl", "#!/bin/sh\necho '{\"spec_version\":\"1.0.0\",\"requirements\":[{\"id\":\"CKSPEC-OUT-002\"}]}'\n")
+	// The fixture must not depend on PATH winning over Windows' curl.exe.
+	write("spec.json", `{"spec_version":"1.0.0","requirements":[{"id":"CKSPEC-OUT-002"}]}`)
 	generator := ".ckeletin/scripts/gen-conformance-report.sh"
 	body, err := os.ReadFile(filepath.Join(root, generator))
 	require.NoError(t, err)
@@ -99,9 +100,8 @@ func TestConformRequiresEveryStatusMet(t *testing.T) {
 		report, err := gen.Output()
 		require.NoError(t, err)
 		write("conformance-report.json", string(report))
-		cmd := exec.Command("bash", script, "--json")
+		cmd := exec.Command("bash", "-c", `curl() { cat spec.json; }; source "$1" --json`, "fixture", filepath.ToSlash(script))
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
 		if tc.ok {
 			require.NoError(t, err, string(out))
