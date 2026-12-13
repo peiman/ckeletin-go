@@ -60,18 +60,22 @@ func TestMain(m *testing.M) {
 		binaryName += ".exe"
 	}
 
-	cmd := exec.Command("go", "build", "-o", binaryName, "../../main.go")
+	// Focused checks and coverage can run concurrently in the same checkout.
+	dir, err := os.MkdirTemp("", "integration-cli-*")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to create test directory: %v\n", err)
+		os.Exit(1)
+	}
+	binaryPath = filepath.Join(dir, binaryName)
+	cmd := exec.Command("go", "build", "-o", binaryPath, "../../main.go")
 	if err := cmd.Run(); err != nil {
+		_ = os.RemoveAll(dir)
 		fmt.Fprintf(os.Stderr, "Failed to build test binary: %v\n", err)
 		os.Exit(1)
 	}
-	binaryPath = "./" + binaryName
 
-	// Run tests
 	code := m.Run()
-
-	// Cleanup
-	os.Remove(binaryPath)
+	_ = os.RemoveAll(dir)
 
 	os.Exit(code)
 }
@@ -602,4 +606,18 @@ func TestMultiCommandWorkflow(t *testing.T) {
 		err = validateCmd.Run()
 		require.NoError(t, err, "config validation should succeed: %s", validateStdout.String())
 	})
+}
+
+func TestConcurrentGateKeepsItsOwnBinary(t *testing.T) {
+	// A second focused run in this checkout must not remove our executable.
+	before, err := os.Stat(binaryPath)
+	require.NoError(t, err)
+	suite, err := os.Executable()
+	require.NoError(t, err)
+	cmd := exec.Command(suite, "-test.run=^TestVersionFlag$")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	after, err := os.Stat(binaryPath)
+	require.NoError(t, err)
+	assert.True(t, os.SameFile(before, after))
 }
