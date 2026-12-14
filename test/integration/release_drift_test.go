@@ -8,6 +8,7 @@ import (
 	"testing"
 	"text/template"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -215,4 +216,58 @@ func TestReleaseIgnoresFrameworkTags(t *testing.T) {
 	// GoReleaser passes the selected tag to incpatch for snapshot builds.
 	assert.Regexp(t, `(?m)^git:\s+ignore_tags:\s+-\s+['"]?framework-v\*['"]?\s*$`, string(body),
 		"exclude framework tags when choosing the CLI version")
+}
+
+// A release created with GITHUB_TOKEN does not start a second release workflow.
+// The job that built the archives must attest its own outputs.
+func TestReleaseAttestsBuildOutputs(t *testing.T) {
+	workflow := viper.New()
+	workflow.SetConfigFile(filepath.Join(driftProjectRoot(t), ".github", "workflows", "ci.yml"))
+	require.NoError(t, workflow.ReadInConfig())
+
+	var release struct {
+		Permissions map[string]string
+		Steps       []struct {
+			Uses string
+			With map[string]string
+		}
+	}
+	require.NoError(t, workflow.UnmarshalKey("jobs.release", &release))
+	assert.Equal(t, "write", release.Permissions["id-token"])
+	assert.Equal(t, "write", release.Permissions["attestations"])
+
+	build, attest := -1, -1
+	for i, step := range release.Steps {
+		switch {
+		case strings.HasPrefix(step.Uses, "goreleaser/goreleaser-action@"):
+			build = i
+		case strings.HasPrefix(step.Uses, "actions/attest@"):
+			attest = i
+			assert.Regexp(t, `^actions/attest@[a-f0-9]{40}$`, step.Uses)
+			assert.ElementsMatch(t, []string{"dist/*.tar.gz", "dist/*.zip", "dist/checksums.txt"},
+				strings.Fields(step.With["subject-path"]))
+		}
+	}
+	require.GreaterOrEqual(t, build, 0, "missing release build")
+	assert.Greater(t, attest, build, "attest the local archives after GoReleaser")
+}
+
+func TestReleaseVerifiesPublishedArtifacts(t *testing.T) {
+	root := driftProjectRoot(t)
+	workflow := viper.New()
+	workflow.SetConfigFile(filepath.Join(root, ".github", "workflows", "ci.yml"))
+	require.NoError(t, workflow.ReadInConfig())
+
+	const verifier = "./.github/workflows/slsa-provenance.yml"
+	assert.Equal(t, "release", workflow.GetString("jobs.verify-provenance.needs"))
+	assert.Equal(t, verifier, workflow.GetString("jobs.verify-provenance.uses"))
+	assert.Equal(t, map[string]string{"contents": "read", "attestations": "read"},
+		workflow.GetStringMapString("jobs.verify-provenance.permissions"))
+
+	body, err := os.ReadFile(filepath.Join(root, verifier))
+	require.NoError(t, err)
+	assert.Regexp(t, `(?m)^on:\s+workflow_call\s*$`, string(body))
+	assert.Contains(t, string(body), "gh release download")
+	assert.Contains(t, string(body), "gh attestation verify")
+	assert.NotContains(t, string(body), "attestations: write")
 }
