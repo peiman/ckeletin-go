@@ -7,9 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-14
+
 ### Fixed
 
-- Framework 0.2.24 checks released installations against their original baseline after a version bump. Replaying an update preserves the permissions of `.go-arch-lint.yml`.
+- Framework 0.2.24 compares an installed release with the commit that introduced its version once upstream advances. Work between releases could make a clean installation look modified or hide a committed local edit.
+- On Windows, the updater now reads the upstream version by commit ID. An unreadable or empty version stops the update on every platform.
+- Updates preserve the permissions of `.go-arch-lint.yml` and leave the file in place when nothing changes. A dependency path ending in `pkg/**` no longer triggers removal of the local package component.
+
+### Changed
+
+- Consumer checks now exercise upgrades from a released application, protect committed edits that match unreleased upstream changes and verify file permissions on the first repeated update.
+
+**Upgrading an existing project**
+
+An untouched 0.2.23 installation can install `framework-v0.2.24` without discarding changes. Projects on 0.2.20 through 0.2.22 still run the older updater. Review the [migration notes](https://github.com/peiman/ckeletin-go/releases/tag/v0.14.0) if it reports `local_difference`.
 
 ## [0.14.0] - 2026-12-13
 
@@ -710,7 +722,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test coverage setup
 - Error logging improvements
 
-[Unreleased]: https://github.com/peiman/ckeletin-go/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/peiman/ckeletin-go/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/peiman/ckeletin-go/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/peiman/ckeletin-go/compare/v0.13.5...v0.14.0
 [0.13.5]: https://github.com/peiman/ckeletin-go/compare/v0.13.4...v0.13.5
 [0.13.4]: https://github.com/peiman/ckeletin-go/compare/v0.13.3...v0.13.4
