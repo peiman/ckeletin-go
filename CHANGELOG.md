@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- GoReleaser ignores `framework-v*` tags when choosing the CLI version for snapshot builds.
 - GitHub release notes link to the comparison between tags at the repository root. The link is omitted when no previous tag or GitHub repository is available.
 
 ## [0.14.1] - 2026-12-14

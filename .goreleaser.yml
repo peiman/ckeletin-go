@@ -35,6 +35,11 @@
 
 version: 2
 
+# The CLI and framework have independent versions on the same history.
+git:
+  ignore_tags:
+    - 'framework-v*'
+
 # -------------------------------------------------------------------------
 # PROJECT-MANAGED: Binary/Project Name
 # -------------------------------------------------------------------------

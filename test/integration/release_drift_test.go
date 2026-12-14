@@ -207,3 +207,12 @@ func TestReleaseChangelogLink(t *testing.T) {
 		})
 	}
 }
+
+func TestReleaseIgnoresFrameworkTags(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(driftProjectRoot(t), ".goreleaser.yml"))
+	require.NoError(t, err)
+	// A framework tag can be newer than the CLI tag on the same commit.
+	// GoReleaser passes the selected tag to incpatch for snapshot builds.
+	assert.Regexp(t, `(?m)^git:\s+ignore_tags:\s+-\s+['"]?framework-v\*['"]?\s*$`, string(body),
+		"exclude framework tags when choosing the CLI version")
+}
