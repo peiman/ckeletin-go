@@ -1,38 +1,30 @@
-name: SLSA Provenance
+name: Verify release provenance
 
-on:
-  release:
-    types: [created]
+on: workflow_call
 
-# Default to no permissions; each job grants only what it needs
 permissions: {}
 
 jobs:
-  provenance:
-    name: Generate Provenance Attestations
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
-      contents: write      # To upload provenance to release
-      id-token: write      # For OIDC signing
-      attestations: write  # To create attestations
-
+      contents: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Download the published release
+        run: gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist
 
-      - name: Download release assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+      - name: Verify the published archives and checksums against this tag and commit
+        shell: bash
         run: |
-          mkdir -p dist
-          gh release download "$RELEASE_TAG" -D dist/
-
-      - name: Generate attestations
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
-        with:
-          subject-path: |
-            dist/*.tar.gz
-            dist/*.zip
-            dist/checksums.txt
+          shopt -s failglob
+          for artifact in dist/*.tar.gz dist/*.zip dist/checksums.txt; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+          done
+          cd dist
+          sha256sum --check checksums.txt

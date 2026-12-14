@@ -342,7 +342,8 @@ jobs:
     permissions:
       contents: write # Need write access to create releases
       packages: read # For package access if needed
-      id-token: write # For keyless cosign signing via OIDC
+      id-token: write # For keyless signing and provenance
+      attestations: write # Publish the build provenance to GitHub
 
     steps:
       - name: Checkout Code
@@ -387,6 +388,15 @@ jobs:
           HOMEBREW_TAP_OWNER: ${{ secrets.HOMEBREW_TAP_OWNER }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
 
+      # The default release token won't trigger another workflow on release creation.
+      - name: Attest the release archives and checksums
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+
       - name: Scan release artifacts for vulnerabilities
         if: startsWith(github.ref, 'refs/tags/v')
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6  # v7.4.3
@@ -395,3 +405,12 @@ jobs:
           fail-build: false
           severity-cutoff: high
           output-format: table
+
+  # Check the public downloads with a fresh, read-only job. A failed
+  # verification can be rerun without rebuilding or republishing the tag.
+  verify-provenance:
+    needs: release
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/slsa-provenance.yml

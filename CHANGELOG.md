@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Go release job now generates build provenance for the platform archives and `checksums.txt`. A read-only job verifies the published downloads against the release tag and commit. Previously, GitHub could skip provenance generation when publishing with the default token.
 - GoReleaser ignores `framework-v*` tags when choosing the CLI version for snapshot builds.
 - GitHub release notes link to the comparison between tags at the repository root. The link is omitted when no previous tag or GitHub repository is available.
 
