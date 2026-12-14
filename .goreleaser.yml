@@ -247,7 +247,9 @@ release:
   footer: |
     ---
 
-    **Full Changelog**: {{ .ReleaseURL }}/compare/{{ .PreviousTag }}...{{ .Tag }}
+    {{ if and .PreviousTag (index .Env "GITHUB_SERVER_URL") (index .Env "GITHUB_REPOSITORY") }}
+    [Full changelog]({{ .Env.GITHUB_SERVER_URL }}/{{ .Env.GITHUB_REPOSITORY }}/compare/{{ .PreviousTag }}...{{ .Tag }})
+    {{ end }}
 
     ## Installation
 
