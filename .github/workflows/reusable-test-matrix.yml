@@ -126,7 +126,7 @@ jobs:
           yq --version
           go test -count=1 -run '^(TestConformRequiresEveryStatusMet|TestFrameworkLocalDiff_.*)$' ./test/conformance ./test/integration
 
-      - uses: peiman/ckeletin/.github/actions/consumer@0d0c3891366ae8b8d6e0f6314c139763681abd33
+      - uses: peiman/ckeletin/.github/actions/consumer@26f9fbbb414b88e37f891a5ac06edcbe8ff8df0a
         if: inputs.consumer
         with:
           suite: native

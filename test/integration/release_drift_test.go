@@ -4,7 +4,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+	"text/template"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -166,4 +168,51 @@ func TestReleaseDrift_CleanGoreleaserPasses(t *testing.T) {
 	out, code := runDriftWithGoreleaser(t, "0", "configuration is valid")
 	assert.Equal(t, 0, code, out)
 	assert.Contains(t, out, "GoReleaser config valid")
+}
+
+// Render the actual release footer with the repository and release URLs
+// kept distinct. GoReleaser's ReleaseURL already includes /releases/tag/….
+func TestReleaseChangelogLink(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(driftProjectRoot(t), ".goreleaser.yml"))
+	require.NoError(t, err)
+	_, footer, ok := strings.Cut(string(body), "  footer: |")
+	require.True(t, ok)
+	tmpl, err := template.New("footer").Parse(footer)
+	require.NoError(t, err)
+
+	const server = "https://github.com"
+	const repo = "example/demo"
+	const root = server + "/" + repo
+	for _, tc := range []struct {
+		name, previous, repository string
+	}{
+		{"release", "v1.2.3", repo},
+		{"first release", "", repo},
+		{"outside GitHub Actions", "v1.2.3", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out strings.Builder
+			err := tmpl.Execute(&out, map[string]any{
+				"ReleaseURL": root + "/releases/tag/v1.2.4",
+				"Tag":        "v1.2.4", "PreviousTag": tc.previous,
+				"Env": map[string]string{"GITHUB_SERVER_URL": server, "GITHUB_REPOSITORY": tc.repository},
+			})
+			require.NoError(t, err)
+			if tc.previous == "" || tc.repository == "" {
+				assert.NotContains(t, out.String(), "/compare/")
+				return
+			}
+			assert.Contains(t, out.String(), root+"/compare/v1.2.3...v1.2.4")
+			assert.NotContains(t, out.String(), "/releases/tag/v1.2.4/compare/")
+		})
+	}
+}
+
+func TestReleaseIgnoresFrameworkTags(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(driftProjectRoot(t), ".goreleaser.yml"))
+	require.NoError(t, err)
+	// A framework tag can be newer than the CLI tag on the same commit.
+	// GoReleaser passes the selected tag to incpatch for snapshot builds.
+	assert.Regexp(t, `(?m)^git:\s+ignore_tags:\s+-\s+['"]?framework-v\*['"]?\s*$`, string(body),
+		"exclude framework tags when choosing the CLI version")
 }
