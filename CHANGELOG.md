@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-15
+
 ### Fixed
 
 - The Go release job now generates build provenance for the platform archives and `checksums.txt`. A read-only job verifies the published downloads against the release tag and commit. Previously, GitHub could skip provenance generation when publishing with the default token.
 - GoReleaser ignores `framework-v*` tags when choosing the CLI version for snapshot builds.
 - GitHub release notes link to the comparison between tags at the repository root. The link is omitted when no previous tag or GitHub repository is available.
+
+### Changed
+
+- The shared consumer checks and the weekly Task installer now use GitHub Actions that run on Node 24. The framework remains at 0.2.24.
 
 ## [0.14.1] - 2026-12-14
 
@@ -728,7 +734,8 @@ An untouched 0.2.23 installation can install `framework-v0.2.24` without discard
 - Test coverage setup
 - Error logging improvements
 
-[Unreleased]: https://github.com/peiman/ckeletin-go/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/peiman/ckeletin-go/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/peiman/ckeletin-go/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/peiman/ckeletin-go/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/peiman/ckeletin-go/compare/v0.13.5...v0.14.0
 [0.13.5]: https://github.com/peiman/ckeletin-go/compare/v0.13.4...v0.13.5
