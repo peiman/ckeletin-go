@@ -7,6 +7,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+### Changed
+
+- The upstream conformance command checks the spec digest and reports mapping checks separately from verified behavior. Derived projects still skip upstream declarations.
+
 ## [0.2.24] - 2026-12-13
 
 ### Fixed

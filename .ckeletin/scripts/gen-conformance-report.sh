@@ -26,12 +26,14 @@ yq -o=json '
 {
   "implementation": "ckeletin-go",
   "spec_version": .spec_version,
+  "scope": "declarations",
+  "spec_sha256": .spec_sha256,
   "summary": {
     "total": (.requirements | length),
-    "met": ([.requirements[] | select(.status == "met")] | length),
+    "declared": ([.requirements[] | select(.status == "declared")] | length),
     "partial": ([.requirements[] | select(.status == "partial")] | length),
     "deferred": ([.requirements[] | select(.status == "deferred")] | length),
-    "passed": (([.requirements[] | select(.status == "met")] | length) == (.requirements | length))
+    "not-met": ([.requirements[] | select(.status == "not-met")] | length)
   },
   "requirements": (.requirements | map_values({
     "status": .status,

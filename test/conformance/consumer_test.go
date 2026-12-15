@@ -3,7 +3,10 @@ package conformance
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,7 +27,12 @@ func TestConsumerAcceptancePR(t *testing.T) {
 	matrix, err := os.ReadFile(filepath.Join(conformanceRoot(t), ".github", "workflows", "reusable-test-matrix.yml"))
 	require.NoError(t, err)
 	assert.Contains(t, string(matrix), "TestFrameworkLocalDiff_")
-	assert.Contains(t, string(matrix), "TestConformRequiresEveryStatusMet")
+	// Renaming this fixture must break a stale selector at compile time.
+	name := runtime.FuncForPC(reflect.ValueOf(TestConformRequiresCurrentDeclarations).Pointer()).Name()
+	name = name[strings.LastIndexByte(name, '.')+1:]
+	assert.Contains(t, string(matrix), "-run '^"+name+"$'")
+	assert.Contains(t, string(matrix), "^--- PASS: "+name+" ")
+	assert.Contains(t, string(matrix), "^--- PASS: TestFrameworkLocalDiff_")
 	assert.Contains(t, workflow, "ref: ${{ github.event.pull_request.head.sha || github.sha }}")
 	assert.Contains(t, workflow, "persist-credentials: false")
 	runner := regexp.MustCompile(`(?m)^ +- uses: (peiman/ckeletin/\.github/actions/consumer@[0-9a-f]{40})$`)

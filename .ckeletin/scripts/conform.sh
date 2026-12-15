@@ -121,7 +121,7 @@ get_array_items() {
 # Print "true" if a requirement declares a violation_evidence block, else "false".
 has_violation_evidence() {
     local req_id="$1"
-    req="$req_id" yq '.requirements[strenv(req)] | has("violation_evidence")' "$MAPPING_FILE"
+    req="$req_id" yq '(.requirements[strenv(req)].violation_evidence // "") | test("[^[:space:]]")' "$MAPPING_FILE"
 }
 
 # ── Main ────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ echo ""
 
 # ── ENF-005: Completeness check ─────────────────────────────────
 # Fetch the authoritative requirement list from the spec repo.
-# Falls back to a hardcoded list if the fetch fails (offline mode).
+# Use the last cached manifest only for offline non-tag runs.
 
 SPEC_REPO="peiman/ckeletin"
 SPEC_JSON_URL="https://raw.githubusercontent.com/${SPEC_REPO}/main/spec/requirements.json"
@@ -195,16 +195,19 @@ else
 fi
 
 # A spec can change obligations without adding new IDs.
-if [[ -n "$SPEC_LATEST_VERSION" && "$SPEC_VERSION" != "$SPEC_LATEST_VERSION" ]]; then
+if [[ -z "$SPEC_LATEST_VERSION" || "$SPEC_VERSION" != "$SPEC_LATEST_VERSION" ]]; then
     echo ""
     echo "FAILED — SPEC VERSION MISMATCH"
     echo "  Mapping targets spec $SPEC_VERSION but latest spec is $SPEC_LATEST_VERSION"
     echo "  Update conformance-mapping.yaml to match the latest spec."
     exit 1
-    echo ""
 fi
 
-echo ""
+digest=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("content_sha256",""))' <<< "$SPEC_JSON")
+if [[ ! "$digest" =~ ^[0-9a-f]{64}$ || "$digest" != "$(yq '.spec_sha256' "$MAPPING_FILE")" ]]; then
+    echo "FAILED — the mapping and spec content digests differ."
+    exit 1
+fi
 
 MISSING_COUNT=0
 for expected in $EXPECTED_IDS; do
@@ -215,7 +218,7 @@ for expected in $EXPECTED_IDS; do
     fi
 done
 
-if [[ $MISSING_COUNT -gt 0 ]]; then
+if [[ $MISSING_COUNT -gt 0 || $(echo "$EXPECTED_IDS" | sort -u | wc -l) -ne $TOTAL ]]; then
     echo ""
     echo "FAILED — $MISSING_COUNT unmapped requirement(s) (CKSPEC-ENF-005 violation)."
     exit 1
@@ -280,14 +283,14 @@ for req_id in $REQ_IDS; do
     status=$(get_field "$req_id" "status")
     enforcement=$(get_field "$req_id" "enforcement_level")
 
-    if [[ "$status" != "met" ]]; then
-        echo "$req_id ($title): expected met, got '$status'" >> "$FAIL_FILE"
+    if [[ "$status" != "declared" ]]; then
+        echo "$req_id ($title): expected a declaration, got '$status'" >> "$FAIL_FILE"
     fi
 
-    # ── ENF-008: every met requirement must be machine-anchored (a check or a
+    # ── ENF-008: every declaration must be machine-anchored (a check or a
     # violation test) OR a declared honor-system with a written analysis
     # (violation_evidence). No silent prose-only "met". ──
-    if [[ "$status" == "met" ]]; then
+    if [[ "$status" == "declared" ]]; then
         a_checks=$(get_array_items "$req_id" "checks")
         a_vtests=$(get_array_items "$req_id" "violation_tests")
         a_vevid=$(has_violation_evidence "$req_id")
@@ -296,7 +299,7 @@ for req_id in $REQ_IDS; do
         elif [[ "$enforcement" == "honor-system" && "$a_vevid" == "true" ]]; then
             ENF008_ANALYSIS=$((ENF008_ANALYSIS + 1))
         else
-            echo "$req_id ($title): met but unanchored — add a check/violation_test, or declare honor-system + violation_evidence (ENF-008)" >> "$FAIL_FILE"
+            echo "$req_id ($title): declared but unanchored — add a check/violation_test, or declare honor-system + violation_evidence (ENF-008)" >> "$FAIL_FILE"
         fi
     fi
 
@@ -308,7 +311,9 @@ for req_id in $REQ_IDS; do
         vevidence=$(has_violation_evidence "$req_id")
 
         if [[ -z "$vtests" && "$vevidence" != "true" ]]; then
-            echo "$req_id: claims $enforcement but has no violation test or evidence" >> "$FEEDBACK_FILE"
+            message="$req_id: claims $enforcement but has no violation test or evidence"
+            echo "$message" >> "$FEEDBACK_FILE"
+            echo "$message" >> "$FAIL_FILE"
         elif [[ -n "$vtests" ]]; then
             echo "$vtests" | while IFS= read -r vt; do
                 # ENF-008 (anchor validity): an anchor MUST resolve, not merely
@@ -350,7 +355,7 @@ done
 
 # ── Collect results ──────────────────────────────────────────────
 
-MET=$(yq '[.requirements[] | select(.status == "met")] | length' "$MAPPING_FILE")
+DECLARED=$(yq '[.requirements[] | select(.status == "declared")] | length' "$MAPPING_FILE")
 DEFERRED=$(yq '[.requirements[] | select(.status == "deferred")] | length' "$MAPPING_FILE")
 PARTIAL=$(yq '[.requirements[] | select(.status == "partial")] | length' "$MAPPING_FILE")
 FAILED_CHECKS=0
@@ -370,11 +375,11 @@ echo ""
 echo "── Results ──────────────────────────────────────────"
 echo ""
 echo "  Requirements:  $TOTAL total"
-echo "  Met:           $MET"
+echo "  Declared:      $DECLARED"
 echo "  Partial:       $PARTIAL"
 echo "  Deferred:      $DEFERRED"
 echo "  Failed checks: $FAILED_CHECKS"
-echo "  Enforcement:   $ENF008_AUTOMATED automated, $ENF008_ANALYSIS analysis-with-evidence (ENF-008)"
+echo "  Enforcement:   $ENF008_AUTOMATED name checks, $ENF008_ANALYSIS rely on analysis (ENF-008)"
 echo ""
 
 if [[ $WARNING_COUNT -gt 0 ]]; then
@@ -403,7 +408,8 @@ if [[ "${OUTPUT_JSON:-}" == "1" || "${1:-}" == "--json" ]]; then
   "implementation": "ckeletin-go",
   "spec_version": "$SPEC_VERSION",
   "total": $TOTAL,
-  "met": $MET,
+  "scope": "mapping_checks",
+  "declared": $DECLARED,
   "partial": $PARTIAL,
   "deferred": $DEFERRED,
   "failed_checks": $FAILED_CHECKS,
@@ -420,7 +426,7 @@ if [[ $FAILED_CHECKS -gt 0 ]]; then
     exit 1
 fi
 
-echo "PASSED — $MET/$TOTAL requirements met, $PARTIAL partial, $DEFERRED deferred."
+echo "PASSED — mapping checks for $DECLARED declarations. Review and execution evidence are separate."
 if [[ $FEEDBACK_COUNT -gt 0 ]]; then
     echo "         $FEEDBACK_COUNT feedback signal(s) for spec review."
 fi

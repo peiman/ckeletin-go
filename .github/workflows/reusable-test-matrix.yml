@@ -123,8 +123,13 @@ jobs:
         if: inputs.consumer
         shell: bash
         run: |
+          set -euo pipefail
           yq --version
-          go test -count=1 -run '^(TestConformRequiresEveryStatusMet|TestFrameworkLocalDiff_.*)$' ./test/conformance ./test/integration
+          # Go exits successfully when a filter matches nothing or a test skips.
+          go test -v -count=1 -run '^TestConformRequiresCurrentDeclarations$' ./test/conformance | tee "$RUNNER_TEMP/conformance.log"
+          grep -q '^--- PASS: TestConformRequiresCurrentDeclarations ' "$RUNNER_TEMP/conformance.log"
+          go test -v -count=1 -run '^TestFrameworkLocalDiff_.*$' ./test/integration | tee "$RUNNER_TEMP/updates.log"
+          grep -q '^--- PASS: TestFrameworkLocalDiff_' "$RUNNER_TEMP/updates.log"
 
       - uses: peiman/ckeletin/.github/actions/consumer@35521a5d7000b14365cf28e2c6369e01d9588793
         if: inputs.consumer

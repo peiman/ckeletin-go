@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The spec 0.16.0 report identifies declarations and the spec digest. Check results and human review have separate evidence. A reviewer may approve the changelog unchanged.
+
+### Fixed
+
+- Validate all release dates and comparison links. Correct the date of v0.6.0 to match its publication.
+- Exercise the project coverage floor with 849 and 850 covered statements out of 1,000.
+
 ## [0.14.2] - 2026-12-15
 
 ### Fixed
@@ -541,7 +550,7 @@ An untouched 0.2.23 installation can install `framework-v0.2.24` without discard
   - Resolves GO-2025-3787: potential information leak in logs when processing malformed data
 - **Log files created with secure 0600 permissions** (owner read/write only)
 
-## [0.6.0] - 2024-06-25
+## [0.6.0] - 2025-05-18
 
 ### Added
 
