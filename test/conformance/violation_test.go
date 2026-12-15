@@ -19,6 +19,7 @@
 package conformance
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -492,8 +493,42 @@ func TestViolation_CL001_MissingChangelogMd(t *testing.T) {
 		"test -f CHANGELOG.md should fail when file is missing\nOutput: %s", output)
 }
 
-// These tests isolate a single change from remote spec drift. Snapshot the IDs
-// BEFORE changing the mapping. The production gate still checks the live spec.
+// A negative test must never replace a real offline spec with its fixture.
+func requireCacheUnchanged(t *testing.T) {
+	t.Helper()
+	path := filepath.Join(projectRoot(t), ".ckeletin", "cache", "requirements.json")
+	before, err := os.ReadFile(path)
+	if !os.IsNotExist(err) {
+		require.NoError(t, err)
+	}
+	t.Cleanup(func() {
+		after, readErr := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			assert.ErrorIs(t, readErr, os.ErrNotExist, "fixture wrote the repository cache")
+			return
+		}
+		require.NoError(t, readErr)
+		assert.True(t, bytes.Equal(before, after), "fixture replaced the repository cache")
+	})
+}
+
+// Copy only the inputs needed before the command loop. Corrupting the
+// mapping, report or fixture cache must never change the working checkout.
+func gateFixture(t *testing.T) string {
+	t.Helper()
+	requireCacheUnchanged(t)
+	dir := t.TempDir()
+	for _, file := range []string{"go.mod", "conformance-mapping.yaml", "conformance-report.json", ".ckeletin/scripts/gen-conformance-report.sh"} {
+		src, err := os.ReadFile(filepath.Join(projectRoot(t), file))
+		require.NoError(t, err)
+		dst := filepath.Join(dir, file)
+		require.NoError(t, os.MkdirAll(filepath.Dir(dst), 0755))
+		require.NoError(t, os.WriteFile(dst, src, 0644))
+	}
+	return dir
+}
+
+// Use the original mapping as the baseline for each isolated mutation.
 func fixtureManifest(t *testing.T) string {
 	t.Helper()
 	data, code := runCheck(t, "yq", "-o=json", "-I=0",
@@ -502,9 +537,10 @@ func fixtureManifest(t *testing.T) string {
 	return data
 }
 
-func checkAgainstFixture(t *testing.T, data string) (string, int) {
+func checkAgainstFixture(t *testing.T, dir string) (string, int) {
 	t.Helper()
-	return runCheck(t, "bash", "-c", `manifest=$2; curl() { printf '%s' "$manifest"; }; source "$1"`, "fixture", filepath.ToSlash(scriptPath(t, "conform.sh")), data)
+	return runCheck(t, "bash", "-c", `cd "$3" || exit 1; manifest=$2; curl() { printf '%s' "$manifest"; }; source "$1"`,
+		"fixture", filepath.ToSlash(scriptPath(t, "conform.sh")), fixtureManifest(t), filepath.ToSlash(dir))
 }
 
 // ---------------------------------------------------------------------------
@@ -516,12 +552,7 @@ func checkAgainstFixture(t *testing.T, data string) (string, int) {
 // ---------------------------------------------------------------------------
 
 func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	manifest := fixtureManifest(t)
-	root := projectRoot(t)
+	root := gateFixture(t)
 	mappingPath := filepath.Join(root, "conformance-mapping.yaml")
 
 	original, err := os.ReadFile(mappingPath)
@@ -532,11 +563,8 @@ func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
 		"  CKSPEC-CL-007:", "  # REMOVED-FOR-TEST:", 1)
 	err = os.WriteFile(mappingPath, []byte(violated), 0644)
 	require.NoError(t, err)
-	defer func() {
-		os.WriteFile(mappingPath, original, 0644)
-	}()
 
-	output, exitCode := checkAgainstFixture(t, manifest)
+	output, exitCode := checkAgainstFixture(t, root)
 	assert.NotEqual(t, 0, exitCode,
 		"conform.sh should fail when a requirement is missing from mapping\nOutput: %s", output)
 	assert.Contains(t, output, "MISSING",
@@ -569,11 +597,7 @@ func TestViolation_ENF007_FeedbackSignalsProduced(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestViolation_ConformMapping_InvalidYAMLRejected(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	root := projectRoot(t)
+	root := gateFixture(t)
 	mappingPath := filepath.Join(root, "conformance-mapping.yaml")
 
 	original, err := os.ReadFile(mappingPath)
@@ -584,12 +608,8 @@ func TestViolation_ConformMapping_InvalidYAMLRejected(t *testing.T) {
 	// ("...\.foo"): valid to a text scan, rejected by any real YAML parser.
 	violated := string(original) + "\nbroken_invalid_yaml: \"x\\q\"\n"
 	require.NoError(t, os.WriteFile(mappingPath, []byte(violated), 0644))
-	defer func() {
-		// Restore the original mapping regardless of assertion outcome.
-		os.WriteFile(mappingPath, original, 0644)
-	}()
 
-	output, exitCode := runCheck(t, "bash", scriptPath(t, "conform.sh"))
+	output, exitCode := checkAgainstFixture(t, root)
 
 	assert.NotEqual(t, 0, exitCode,
 		"conform.sh must fail when the mapping is not valid YAML\nOutput: %s", output)
@@ -647,25 +667,13 @@ func TestViolation_ConformMapping_NonMikefarahYqRejected(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestViolation_ConformReport_OutOfSyncRejected(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	manifest := fixtureManifest(t)
-	root := projectRoot(t)
+	root := gateFixture(t)
 	reportPath := filepath.Join(root, "conformance-report.json")
 
-	original, err := os.ReadFile(reportPath)
-	require.NoError(t, err)
-
-	// Corrupt the committed report so it no longer matches the mapping.
+	// Corrupt the copied report so it no longer matches the mapping.
 	require.NoError(t, os.WriteFile(reportPath, []byte("{\"summary\": {\"met\": 999}}\n"), 0644))
-	defer func() {
-		// Restore the original report regardless of assertion outcome.
-		os.WriteFile(reportPath, original, 0644)
-	}()
 
-	output, exitCode := checkAgainstFixture(t, manifest)
+	output, exitCode := checkAgainstFixture(t, root)
 
 	assert.NotEqual(t, 0, exitCode,
 		"conform.sh must fail when conformance-report.json is out of sync\nOutput: %s", output)
