@@ -377,6 +377,22 @@ func TestScaffoldInit(t *testing.T) {
 	})
 }
 
+// A ".git" prefix filter also strips the workflows used by release checks.
+func TestScaffoldCopyPreservesGitInputs(t *testing.T) {
+	if getCurrentModule(t) != upstreamModule {
+		t.Skip("only the upstream repository ships the scaffold fixture")
+	}
+	dst := t.TempDir()
+	require.NoError(t, copyProjectFiles(dst))
+	for _, name := range []string{".gitignore", ".github/workflows/ci.yml", ".github/workflows/slsa-provenance.yml"} {
+		assert.FileExists(t, filepath.Join(dst, name))
+	}
+	for _, name := range []string{".git", "vendor", "dist", ".task"} {
+		_, err := os.Stat(filepath.Join(dst, name))
+		assert.ErrorIs(t, err, os.ErrNotExist, name)
+	}
+}
+
 // copyProjectFiles recursively copies all project files to the destination
 func copyProjectFiles(dstRoot string) error {
 	// Get current working directory (project root)
@@ -404,15 +420,14 @@ func copyProjectFiles(dstRoot string) error {
 			return err
 		}
 
-		// Skip certain directories
-		skipDirs := []string{".git", "vendor", "dist", ".task"}
-		for _, skip := range skipDirs {
-			if strings.HasPrefix(relPath, skip) || strings.Contains(relPath, string(filepath.Separator)+skip+string(filepath.Separator)) {
-				if info.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
+		// A worktree may use a .git file. Match exact names so that
+		// .github workflows and .gitignore reach the generated project.
+		switch info.Name() {
+		case ".git", "vendor", "dist", ".task":
+			if info.IsDir() {
+				return filepath.SkipDir
 			}
+			return nil
 		}
 
 		// Skip test binaries
