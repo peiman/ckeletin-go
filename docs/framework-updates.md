@@ -31,6 +31,8 @@ Starting with framework 0.2.24, when upstream has advanced to a new version, the
 
 The updater runs from the installed framework. Projects on 0.2.20 through 0.2.22 can still report `local_difference` for an untouched installation. Follow the [migration notes for v0.14.0](https://github.com/peiman/ckeletin-go/releases/tag/v0.14.0) and review any real edits before replacing files. An untouched 0.2.23 installation can upgrade to 0.2.24 without discarding changes.
 
+When upgrading to the [separate JSON renderer](../.ckeletin/docs/adr/015-rendering-boundary.md), keep existing `output` calls or move presentation imports to `.ckeletin/pkg/render`. The migration registers the new component and adds it to the allowed dependencies of `output` and `presentation` in the standard layout. For a custom layout, check those mappings manually. Keep flag handling and `Execute` in the command layer. After moving the last presentation caller, remove its permission to import `output` and run `task validate:layering`.
+
 The migration preserves the current permissions of `.go-arch-lint.yml`. If an earlier migration changed them, restore the intended permissions from your own records.
 
 Uncommitted changes always stop the update. A committed local difference stops the update and the compatibility check. The command prints the difference and does not replace `.ckeletin/`. The dry run prints the difference, says the update would stop, and still changes nothing. It also shows the incoming upstream diff.

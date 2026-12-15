@@ -96,7 +96,7 @@ task check           # Includes output validation
 
 - `internal/logger` defaults console output to `os.Stderr`.
 - `internal/ui` provides `RenderSuccess`, `RenderTable`, `RenderError`.
-- Commands delegate final output to `internal/ui` or to `.ckeletin/pkg/output`.
+- Commands use the Cobra adapter in `.ckeletin/pkg/output`. Presentation uses `.ckeletin/pkg/render` for the same JSON envelope and result tracking ([ADR-015](015-rendering-boundary.md)).
 
 ## Framework output API (0.2.17)
 

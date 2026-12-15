@@ -107,10 +107,10 @@ We adopt a **4-layer architecture** optimized for CLI applications:
 **1. Entry Layer (main.go)**
 - Minimal application bootstrap
 - Root command execution
-- **Imports**: cmd/
+- **Imports**: cmd/ and its output adapter
 - **Imported by**: Nothing (entry point)
 
-**2. Command Layer (cmd/)**
+**2. Command Layer (cmd/ and .ckeletin/pkg/output)**
 - Ultra-thin command definitions (~20-30 lines, see [ADR-001](001-ultra-thin-command-pattern.md))
 - CLI framework integration (Cobra)
 - Flag/argument parsing and binding
@@ -119,7 +119,7 @@ We adopt a **4-layer architecture** optimized for CLI applications:
 - **Imported by**: Entry layer only
 - **Key Rule**: Business logic cannot import Cobra. The commands layer can. `.ckeletin/pkg/output` can too: it registers `--output` and runs the command (`Execute`). See ADR-013.
 
-**3. Business Logic Layer (internal/ping, internal/docs, etc.)**
+**3. Business Logic Layer (internal/ping, internal/dev, internal/progress)**
 - Feature-specific implementations
 - Domain logic with no CLI framework dependencies
 - Executor pattern for command execution
@@ -130,7 +130,7 @@ We adopt a **4-layer architecture** optimized for CLI applications:
   - No imports from cmd/
   - Business packages isolated from each other (ping cannot import docs)
 
-**4. Infrastructure Layer (internal/config, internal/logger, internal/ui)**
+**4. Infrastructure Layer (configuration, logging, shared rendering)**
 - Cross-cutting concerns
 - Shared services available to all layers
 - External system integration (Viper, Zerolog, Bubble Tea)
@@ -170,7 +170,7 @@ We adopt a **4-layer architecture** optimized for CLI applications:
 - Prevents import cycles automatically
 - Enforces `internal/` package visibility rules
 
-**Output edge.** Business logic does not import `.ckeletin/pkg/output`. It reports through `.ckeletin/pkg/progress.Reporter`, which the command layer implements with `output.NewReporter`. The writers are the `output` component. That component is not in `commonComponents`, so business logic cannot depend on it. `commands` and `presentation` (`internal/ui`, `internal/check`, `internal/docs`) may. Packages inside one component cannot import each other, which is why the writers are not inside `presentation`. Principle 8: the framework defines this edge once. A derived project maps a package that renders into `presentation`, and a package that decides into `business`.
+**Output edge.** Business logic uses `progress.Reporter`. The output adapter implements that port and handles Cobra commands. Presentation packages (`internal/ui`, `internal/check` and `internal/docs`) use `.ckeletin/pkg/render` directly. Both paths share the same envelope and execution result. See [ADR-015](015-rendering-boundary.md).
 
 **2. Automated Validation** (go-arch-lint)
 - Layer dependency rules verified in CI
@@ -291,7 +291,7 @@ See `.go-arch-lint.yml` for complete configuration.
 Key features:
 - Uses `exclude` patterns for zero-maintenance (infrastructure list is stable)
 - Automatically includes new business logic packages under `internal/`
-- Enforces external dependency rules (Cobra only in cmd/)
+- Enforces external dependency rules (Cobra only in cmd/ and its output adapter)
 
 ### Adding New Commands
 

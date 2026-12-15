@@ -5,7 +5,7 @@
 #
 # Enforces:
 # - Dependency rules (outer layers depend on inner, never reverse)
-# - CLI framework isolation (only cmd/ imports Cobra)
+# - CLI framework isolation (commands and their output adapter import Cobra)
 # - Business logic isolation (packages don't import each other)
 # - Infrastructure separation (cannot import business logic)
 #
@@ -47,7 +47,7 @@ if run_check "go-arch-lint check 2>&1"; then
     check_success "Layered architecture validation passed"
     echo "  • Entry → Command → Business Logic/Infrastructure"
     echo "  • No reverse dependencies detected"
-    echo "  • Cobra isolated to cmd/ layer"
+    echo "  • Checked CLI framework imports against .go-arch-lint.yml"
     echo "  • Business logic packages properly isolated"
     exit 0
 else

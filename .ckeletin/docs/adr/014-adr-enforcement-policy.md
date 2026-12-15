@@ -60,6 +60,7 @@ The table below is the single source of truth for enforcement coverage.
 | 012 | Dev build tags | `validate:dev-build-tags` | Full | — |
 | 013 | Structured output | `validate:output` | Full | — |
 | 014 | Enforcement policy | This ADR + audit table | Meta | — |
+| 015 | JSON rendering boundary | `validate:layering` and renderer dependency and compatibility tests | Full | — |
 
 ## Consequences
 

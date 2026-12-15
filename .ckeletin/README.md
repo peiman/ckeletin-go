@@ -11,7 +11,8 @@ This directory contains the ckeletin framework - reusable infrastructure for bui
 │   ├── catalog/           # Command catalog types (CKSPEC-AGENT-006)
 │   ├── config/            # Configuration registry and validation
 │   ├── logger/            # Zerolog dual-output logging
-│   ├── output/            # JSON output mode (--output json)
+│   ├── output/            # Cobra adapter and existing JSON API
+│   ├── render/            # Standard-library JSON rendering
 │   └── testutil/          # Test helpers
 ├── scripts/               # Build, validation, and check scripts
 ├── configs/               # Documentation for config file strategy

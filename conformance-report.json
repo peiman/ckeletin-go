@@ -85,7 +85,7 @@
         "task validate:layering"
       ],
       "enforcement_level": "linter",
-      "evidence": ".go-arch-lint.yml defines four layers: commands (cmd/), business (internal/ping, docs, dev, progress, check), infrastructure (.ckeletin/pkg/*, internal/config/commands, internal/ui, internal/xdg). Entry layer is main.go (wiring only; size capped by the ARCH-006 check). task validate:layering passes.\n",
+      "evidence": "main.go starts the command layer (cmd and its output adapter). Business logic lives in internal/ping, internal/dev and internal/progress. Shared services include configuration, logging and JSON rendering. Presentation packages use render directly.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
@@ -109,11 +109,12 @@
         "task validate:layering"
       ],
       "enforcement_level": "linter",
-      "evidence": "depOnAnyVendor:false enables vendor import checking. canUse rules allow Cobra and pflag on the commands layer and the output component. Infrastructure, presentation, and business logic cannot import them. The output component is not common, so business logic cannot import pkg/output. The violation tests still reject both imports.\n",
+      "evidence": "Cobra and pflag are restricted to cmd and its output adapter. Presentation calls pkg/render directly. TestRenderingDependencies checks the renderer uses only the standard library and presentation packages cannot reach Cobra or the adapter.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH003_BusinessImportsCobra",
+        "test/conformance/violation_test.go::TestViolation_ARCH003_RenderingBoundary",
         "test/conformance/violation_test.go::TestViolation_BusinessImportsOutputWriters"
       ]
     },
@@ -410,12 +411,12 @@
     },
     "CKSPEC-OUT-003": {
       "checks": [
-        "grep -rq 'type JSONEnvelope' .ckeletin/pkg/output",
-        "! grep -qE 'json:\"(status|command|data|error|code)[^\"]*,omitempty\"' .ckeletin/pkg/output/json.go",
+        "grep -rq 'type JSONEnvelope struct' .ckeletin/pkg/render/json.go",
+        "! grep -qE 'json:\"(status|command|data|error|code)[^\"]*,omitempty\"' .ckeletin/pkg/render/json.go",
         "grep -q 'func CommandID' .ckeletin/pkg/output/command.go"
       ],
       "enforcement_level": "script",
-      "evidence": "JSONEnvelope struct in .ckeletin/pkg/output/json.go emits the TOTAL envelope: all four top-level keys \u2014 status, command, data, error \u2014 carry no `omitempty`, so every key is present in every envelope and an absent value (data on error, error on success) is emitted as JSON null rather than omitted. The error object is itself total {code, message} (#40, v0.11.0): JSONError.Code is a *string with `json:\"code\"` (no omitempty), so an error with no classification still emits \"code\": null \u2014 present, never dropped. JSONResponder interface for custom payloads. The command value is the full path without the program name (output.CommandID): a nested command is `docs config`, a top-level command is its name alone, and `--version` reports `version`. A failure before a command resolves uses JSON null. Verified by unit tests, including TestRenderJSON_ErrorCodeNullWhenAbsent which asserts a code-less error serializes \"code\": null.\n",
+      "evidence": "JSONEnvelope struct in .ckeletin/pkg/render/json.go emits the TOTAL envelope: all four top-level keys \u2014 status, command, data, error \u2014 carry no `omitempty`, so every key is present in every envelope and an absent value (data on error, error on success) is emitted as JSON null rather than omitted. The error object is itself total {code, message} (#40, v0.11.0): JSONError.Code is a *string with `json:\"code\"` (no omitempty), so an error with no classification still emits \"code\": null \u2014 present, never dropped. JSONResponder interface for custom payloads. The command value is the full path without the program name (output.CommandID): a nested command is `docs config`, a top-level command is its name alone, and `--version` reports `version`. A failure before a command resolves uses JSON null. Verified by unit tests, including TestRenderJSON_ErrorCodeNullWhenAbsent which asserts a code-less error serializes \"code\": null.\n",
       "status": "declared",
       "violation_evidence": "Removing the JSONEnvelope struct fails the first grep check; adding `omitempty` to any of the four envelope keys or to JSONError.Code (which would drop a key when absent instead of emitting null) fails the second.\n",
       "violation_tests": []

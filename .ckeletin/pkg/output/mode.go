@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -129,7 +130,7 @@ func UseOutputMode(phase Phase) error {
 	if err != nil {
 		return err
 	}
-	currentOutputMode = mode
+	render.SetOutputMode(mode)
 	modePinned = false
 	if phase > resolvedPhase {
 		resolvedPhase = phase

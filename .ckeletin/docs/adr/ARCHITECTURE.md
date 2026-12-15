@@ -84,10 +84,10 @@ See [ADR-009](009-layered-architecture-pattern.md) for the rationale, alternativ
 1. **CLI Entry (main.go)**
    - Bootstrap application
    - Execute root command
-   - **Imports**: `cmd/` only
+   - **Imports**: `cmd/` and its output adapter
    - **Imported by**: Nothing (entry point)
 
-2. **Command Layer (cmd/)**
+2. **Command Layer (`cmd/` and `.ckeletin/pkg/output`)**
    - Parse CLI input and bind flags
    - Validate arguments
    - Delegate to business logic (see [ADR-001](001-ultra-thin-command-pattern.md))
@@ -95,7 +95,7 @@ See [ADR-009](009-layered-architecture-pattern.md) for the rationale, alternativ
    - **Imported by**: Entry layer only
    - **Key Rule**: Only this layer can import Cobra
 
-3. **Business Logic (internal/ping, internal/docs, internal/check, internal/dev, internal/progress)**
+3. **Business Logic (internal/ping, internal/dev, internal/progress)**
    - Domain-specific functionality
    - Framework-independent implementations
    - **Imports**: Infrastructure layer, standard library
@@ -105,12 +105,12 @@ See [ADR-009](009-layered-architecture-pattern.md) for the rationale, alternativ
      - ❌ No `cmd/` imports (prevents cycles)
      - ❌ Business packages isolated from each other
 
-4. **Infrastructure (`.ckeletin/pkg/*`, internal/ui, internal/config/commands, internal/xdg)**
+4. **Infrastructure and presentation**
    - Cross-cutting concerns: config registry (`.ckeletin/pkg/config`), logging
-     (`.ckeletin/pkg/logger`), JSON output (`.ckeletin/pkg/output`), command
+     (`.ckeletin/pkg/logger`), JSON rendering (`.ckeletin/pkg/render`), command
      catalog (`.ckeletin/pkg/catalog`), test helpers (`.ckeletin/pkg/testutil`),
      terminal UI (`internal/ui`), per-command metadata (`internal/config/commands`)
-   - Shared services available to all layers
+   - Presentation (`internal/ui`, `internal/docs`, `internal/check`) and the command adapter can use the renderer. Business logic uses `progress.Reporter`.
    - **Imports**: External libraries, standard library
    - **Imported by**: Command layer, Business logic layer
    - **Key Rules**:
@@ -233,7 +233,8 @@ ckeletin-go/
 │   │   ├── logger.go          # Logger setup, dual console + file output
 │   │   ├── filtered_writer.go # Level-filtered writer
 │   │   └── sanitize.go        # Log field sanitization
-│   ├── pkg/output/            # JSON output mode (--output json) → ADR-013
+│   ├── pkg/output/            # Command output adapter → ADR-015
+│   ├── pkg/render/            # Standard-library JSON renderer → ADR-015
 │   ├── pkg/catalog/           # Command catalog types (CKSPEC-AGENT-006)
 │   ├── pkg/testutil/          # Shared test helpers
 │   ├── scripts/               # Build & Validation Scripts → ADR-000
@@ -729,6 +730,7 @@ This table shows how the ADRs interact to create the overall architecture:
 | **[ADR-012](012-dev-commands-build-tags.md)** | Dev commands | ADR-000, 001, 008 | Dev-only commands (config, doctor) excluded from production via build tags, uses task orchestrator (000), follows command pattern (001), excluded from releases (008) |
 | **[ADR-013](013-structured-output-and-shadow-logging.md)** | Structured output | ADR-006 | Shadow logging pattern and checkmate library for beautiful terminal output, builds on logging standards (006) |
 | **[ADR-014](014-adr-enforcement-policy.md)** | ADR enforcement | All ADRs | Every ADR must have automated enforcement where feasible; defines enforcement ladder (compile-time > linter > semgrep > validator > CI > honor system) and tracks audit status |
+| **[ADR-015](015-rendering-boundary.md)** | JSON rendering | ADR-009, 013 | Keep Cobra in command code and share one renderer across both APIs |
 
 ### Dependency Graph
 

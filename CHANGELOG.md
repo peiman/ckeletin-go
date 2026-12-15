@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Presentation code now writes JSON through the standard-library renderer. Commands and existing consumers can keep using the output API.
 - The spec 0.16.0 report identifies declarations and the spec digest. Check results and human review have separate evidence. A reviewer may approve the changelog unchanged.
 
 ### Fixed
