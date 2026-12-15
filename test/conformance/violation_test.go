@@ -492,6 +492,21 @@ func TestViolation_CL001_MissingChangelogMd(t *testing.T) {
 		"test -f CHANGELOG.md should fail when file is missing\nOutput: %s", output)
 }
 
+// These tests isolate a single change from remote spec drift. Snapshot the IDs
+// BEFORE changing the mapping. The production gate still checks the live spec.
+func fixtureManifest(t *testing.T) string {
+	t.Helper()
+	data, code := runCheck(t, "yq", "-o=json", "-I=0",
+		`{"spec_version":.spec_version,"content_sha256":.spec_sha256,"requirements":[.requirements | keys | .[] | {"id": .}]}`, "conformance-mapping.yaml")
+	require.Zero(t, code, data)
+	return data
+}
+
+func checkAgainstFixture(t *testing.T, data string) (string, int) {
+	t.Helper()
+	return runCheck(t, "bash", "-c", `manifest=$2; curl() { printf '%s' "$manifest"; }; source "$1"`, "fixture", filepath.ToSlash(scriptPath(t, "conform.sh")), data)
+}
+
 // ---------------------------------------------------------------------------
 // CKSPEC-ENF-005: Conformance mapping completeness
 // Enforcement: task conform validates every requirement ID from the spec's
@@ -505,6 +520,7 @@ func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
 		t.Skip("violation tests modify the source tree")
 	}
 
+	manifest := fixtureManifest(t)
 	root := projectRoot(t)
 	mappingPath := filepath.Join(root, "conformance-mapping.yaml")
 
@@ -520,7 +536,7 @@ func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
 		os.WriteFile(mappingPath, original, 0644)
 	}()
 
-	output, exitCode := runCheck(t, "bash", scriptPath(t, "conform.sh"))
+	output, exitCode := checkAgainstFixture(t, manifest)
 	assert.NotEqual(t, 0, exitCode,
 		"conform.sh should fail when a requirement is missing from mapping\nOutput: %s", output)
 	assert.Contains(t, output, "MISSING",
@@ -529,108 +545,17 @@ func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // CKSPEC-ENF-006: Violation tests for enforcement claims
-// Enforcement: conform.sh flags missing violation tests as feedback signals
-// Violation: remove a violation test from mapping, verify generator flags it
-// ---------------------------------------------------------------------------
-
+// Exercise the real gate without recursively running the repository checks.
 func TestViolation_ENF006_MissingViolationTestFlagged(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	// Verify ENF-006 enforcement: the conform script contains logic that
-	// flags requirements claiming enforcement above honor-system but
-	// lacking proof. We verify this by checking that the script has the
-	// detection logic AND that the current mapping carries proof for every
-	// enforcement claim above honor-system.
-	//
-	// We can't run conform.sh here because it runs `go test -tags conformance`
-	// which would recursively invoke this test. Instead, verify the mechanism
-	// exists and the mapping is consistent.
-	root := projectRoot(t)
-
-	// 1. The conform script checks for missing violation tests
-	script, err := os.ReadFile(filepath.Join(root, ".ckeletin", "scripts", "conform.sh"))
-	require.NoError(t, err)
-	assert.Contains(t, string(script), "violation_test",
-		"conform.sh must check for missing violation tests")
-	assert.Contains(t, string(script), "FEEDBACK_FILE",
-		"conform.sh must collect feedback signals")
-
-	// 2. Every enforcement claim above honor-system (linter, sast, script,
-	// ci, test) must carry proof: a violation test or, per spec v0.4.0+, a
-	// written violation_evidence analysis. This mirrors what conform.sh
-	// enforces (lines under "ENF-006" there) so the two cannot drift apart.
-	mapping, err := os.ReadFile(filepath.Join(root, "conformance-mapping.yaml"))
-	require.NoError(t, err)
-	content := string(mapping)
-
-	needsProof := func(level string) bool {
-		return level != "" && level != "honor-system"
-	}
-
-	lines := strings.Split(content, "\n")
-	currentReq := ""
-	currentLevel := ""
-	hasViolationTest := false
-	hasViolationEvidence := false
-	mismatches := []string{}
-
-	flush := func() {
-		if currentReq != "" && needsProof(currentLevel) && !hasViolationTest && !hasViolationEvidence {
-			mismatches = append(mismatches, currentReq+" ("+currentLevel+")")
-		}
-	}
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "CKSPEC-") && strings.HasSuffix(trimmed, ":") {
-			flush() // close out the previous requirement
-			currentReq = strings.TrimSuffix(trimmed, ":")
-			currentLevel = ""
-			hasViolationTest = false
-			hasViolationEvidence = false
-		}
-		if strings.HasPrefix(trimmed, "enforcement_level:") {
-			currentLevel = strings.TrimSpace(strings.TrimPrefix(trimmed, "enforcement_level:"))
-		}
-		if strings.Contains(trimmed, "TestViolation_") {
-			hasViolationTest = true
-		}
-		if strings.HasPrefix(trimmed, "violation_evidence:") {
-			hasViolationEvidence = true
-		}
-	}
-	flush() // close out the last requirement
-
-	assert.Empty(t, mismatches,
-		"Enforcement claims above honor-system must have a violation test or violation_evidence: %v", mismatches)
+	checkDeclaration(t, "1.0.0", "declared", "", false)
 }
 
 // ---------------------------------------------------------------------------
 // CKSPEC-ENF-007: Automatic feedback signals
 // Enforcement: conform.sh reports missing violation tests
-// Violation: N/A — verifies the generator produces feedback signals
-// ---------------------------------------------------------------------------
-
+// A blank explanation must trigger feedback as well as a failed check.
 func TestViolation_ENF007_FeedbackSignalsProduced(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	// Verify the conform script has feedback signal logic.
-	// The full conform run is slow (~30s) — use grep to verify the
-	// mechanism exists, and trust task conform's own output for validation.
-	root := projectRoot(t)
-	script, err := os.ReadFile(filepath.Join(root, ".ckeletin", "scripts", "conform.sh"))
-	require.NoError(t, err)
-
-	assert.Contains(t, string(script), "FEEDBACK_FILE",
-		"conform.sh should have feedback signal collection")
-	assert.Contains(t, string(script), "violation_test",
-		"conform.sh should check for missing violation tests")
-	assert.Contains(t, string(script), "Feedback signals",
-		"conform.sh should report feedback signals in output")
+	checkDeclaration(t, "1.0.0", "declared", "'   '", false)
 }
 
 // ---------------------------------------------------------------------------
@@ -726,6 +651,7 @@ func TestViolation_ConformReport_OutOfSyncRejected(t *testing.T) {
 		t.Skip("violation tests modify the source tree")
 	}
 
+	manifest := fixtureManifest(t)
 	root := projectRoot(t)
 	reportPath := filepath.Join(root, "conformance-report.json")
 
@@ -739,7 +665,7 @@ func TestViolation_ConformReport_OutOfSyncRejected(t *testing.T) {
 		os.WriteFile(reportPath, original, 0644)
 	}()
 
-	output, exitCode := runCheck(t, "bash", scriptPath(t, "conform.sh"))
+	output, exitCode := checkAgainstFixture(t, manifest)
 
 	assert.NotEqual(t, 0, exitCode,
 		"conform.sh must fail when conformance-report.json is out of sync\nOutput: %s", output)
@@ -749,40 +675,25 @@ func TestViolation_ConformReport_OutOfSyncRejected(t *testing.T) {
 		"the report-sync guard must fail fast, before running any checks\nOutput: %s", output)
 }
 
-// TestViolation_AGENT006_CatalogCommandRemoved verifies CKSPEC-AGENT-006's
-// enforcement: removing the `catalog` command (the CLI's machine-readable
-// command surface) must fail the conformance check. The command file and its
-// test are removed together so the cmd package still compiles and only the
-// AGENT-006 `test -f cmd/catalog.go` check fires.
+// Run the actual catalog check on a temporary fixture to avoid recursive
+// conformance runs and deleting files in the working tree.
 func TestViolation_AGENT006_CatalogCommandRemoved(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
+	raw, code := runCheck(t, "yq", `.requirements["CKSPEC-AGENT-006"].checks[0]`, "conformance-mapping.yaml")
+	require.Zero(t, code)
+	check := strings.TrimSpace(raw)
+	require.Equal(t, "test -f cmd/catalog.go", check)
+	dir := t.TempDir()
+	run := func() error {
+		cmd := exec.Command("bash", "-c", check) //nolint:gosec // command checked against expected literal above
+		cmd.Dir = dir
+		return cmd.Run()
 	}
-
-	root := projectRoot(t)
-	files := []string{
-		filepath.Join(root, "cmd", "catalog.go"),
-		filepath.Join(root, "cmd", "catalog_test.go"),
-	}
-	saved := map[string][]byte{}
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		require.NoError(t, err)
-		saved[f] = b
-		require.NoError(t, os.Remove(f))
-	}
-	defer func() {
-		for f, b := range saved {
-			os.WriteFile(f, b, 0644)
-		}
-	}()
-
-	output, exitCode := runCheck(t, "bash", scriptPath(t, "conform.sh"))
-
-	assert.NotEqual(t, 0, exitCode,
-		"conform.sh must fail when the catalog command (CKSPEC-AGENT-006) is removed\nOutput: %s", output)
-	assert.Contains(t, output, "CKSPEC-AGENT-006",
-		"conform.sh must name the failed requirement\nOutput: %s", output)
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "cmd"), 0755))
+	file := filepath.Join(dir, "cmd", "catalog.go")
+	require.NoError(t, os.WriteFile(file, []byte("package cmd\n"), 0644))
+	require.NoError(t, run())
+	require.NoError(t, os.Remove(file))
+	require.Error(t, run())
 }
 
 // ---------------------------------------------------------------------------

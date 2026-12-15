@@ -68,7 +68,20 @@ func evidenceCountDrift(t *testing.T, root, mapping, total string) string {
 
 // A synchronized report can still declare an unmet requirement. Run the real
 // gate on one row with a local spec response, independent of GitHub and CI.
-func TestConformRequiresEveryStatusMet(t *testing.T) {
+func TestConformRequiresCurrentDeclarations(t *testing.T) {
+	for _, tc := range []struct {
+		version, status string
+		ok              bool
+	}{
+		{"1.0.0", "declared", true}, {"1.0.0", "met", false}, {"1.0.0", "not-met", false}, {"1.0.0", "deferred", false}, {"0.9.0", "declared", false},
+	} {
+		checkDeclaration(t, tc.version, tc.status, "Fixture", tc.ok)
+	}
+	checkDeclaration(t, "1.0.0", "declared", "'   '", false)
+}
+
+func checkDeclaration(t *testing.T, version, status, proof string, ok bool) {
+	t.Helper()
 	if _, err := exec.LookPath("yq"); err != nil {
 		t.Skip("conform requires yq")
 	}
@@ -83,33 +96,31 @@ func TestConformRequiresEveryStatusMet(t *testing.T) {
 	// Init replaces this literal together with the reference module in the script.
 	write("go.mod", "module github.com/peiman/ckeletin-go\n")
 	// The fixture must not depend on PATH winning over Windows' curl.exe.
-	write("spec.json", `{"spec_version":"1.0.0","requirements":[{"id":"CKSPEC-OUT-002"}]}`)
+	write("spec.json", `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"CKSPEC-OUT-002"}]}`)
 	generator := ".ckeletin/scripts/gen-conformance-report.sh"
 	body, err := os.ReadFile(filepath.Join(root, generator))
 	require.NoError(t, err)
 	write(generator, string(body))
-	for _, tc := range []struct {
-		version, status string
-		ok              bool
-	}{
-		{"1.0.0", "met", true}, {"1.0.0", "not-met", false}, {"1.0.0", "deferred", false}, {"0.9.0", "met", false},
-	} {
-		write("conformance-mapping.yaml", "spec_version: "+tc.version+"\nrequirements:\n  CKSPEC-OUT-002:\n    title: Output\n    status: "+tc.status+"\n    checks: ['test -f go.mod']\n    enforcement_level: script\n    violation_evidence: Fixture\n")
-		gen := exec.Command("bash", generator)
-		gen.Dir = dir
-		report, err := gen.Output()
-		require.NoError(t, err)
-		write("conformance-report.json", string(report))
-		cmd := exec.Command("bash", "-c", `curl() { cat spec.json; }; source "$1" --json`, "fixture", filepath.ToSlash(script))
-		cmd.Dir = dir
-		out, err := cmd.CombinedOutput()
-		if tc.ok {
-			require.NoError(t, err, string(out))
-			assert.Contains(t, string(out), "PASSED")
-		} else {
-			assert.Error(t, err, string(out))
-			assert.NotContains(t, string(out), "PASSED")
-			assert.NotContains(t, string(out), "\"passed\": true")
+	write("conformance-mapping.yaml", "spec_version: "+version+"\nspec_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nrequirements:\n  CKSPEC-OUT-002:\n    title: Output\n    status: "+status+"\n    checks: ['test -f go.mod']\n    enforcement_level: script\n    violation_evidence: "+proof+"\n")
+	gen := exec.Command("bash", generator)
+	gen.Dir = dir
+	report, err := gen.Output()
+	require.NoError(t, err)
+	write("conformance-report.json", string(report))
+	cmd := exec.Command("bash", "-c", `curl() { cat spec.json; }; source "$1" --json`, "fixture", filepath.ToSlash(script))
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if ok {
+		require.NoError(t, err, string(out))
+		assert.Contains(t, string(out), "PASSED")
+	} else {
+		assert.Error(t, err, string(out))
+		if proof != "Fixture" {
+			assert.Contains(t, string(out), "no violation test or evidence")
+			assert.Contains(t, string(out), "Feedback signals (ENF-007)")
+			assert.Contains(t, string(out), "\"feedback_signals\": 1")
 		}
+		assert.NotContains(t, string(out), "PASSED")
+		assert.NotContains(t, string(out), "\"passed\": true")
 	}
 }

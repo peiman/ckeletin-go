@@ -7,7 +7,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "AGENTS.md exists. Covers project purpose, where code goes, task commands, hard rules, ADR lookup, testing strategy, troubleshooting.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_AGENT001_MissingAgentsMd"
@@ -19,7 +19,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "AGENTS.md contains no Claude/Gemini/Copilot-specific instructions; provider content lives in CLAUDE.md, .cursorrules and copilot-instructions.md. A grep check rejects provider names (Claude, Gemini, Copilot, ChatGPT, Anthropic, OpenAI, Cursor) in AGENTS.md except on lines that reference the provider-specific files themselves (file-tree entries and cross-references), so a provider instruction such as 'Claude should ...' fails conformance.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Residual gap (reviewed, accepted): the grep filters whole lines that mention a provider FILE, so a provider instruction sharing a line with such a cross-reference (e.g. 'Claude must X, see CLAUDE.md') escapes it \u2014 those lines remain a review concern. TestViolation_AGENT002_ProviderInstructionCaught proves the check passes on the current AGENTS.md and catches a plain provider-instruction line, running the exact command from this mapping against a doctored copy.\n",
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_AGENT002_ProviderInstructionCaught"
@@ -31,7 +31,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "CLAUDE.md imports AGENTS.md and holds only Claude Code behavior (editor, hooks, unused variables). .cursorrules and copilot-instructions.md point at AGENTS.md and do not restate project rules.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "If a provider guide stops referencing AGENTS.md, the grep check fails.\n",
       "violation_tests": []
     },
@@ -42,7 +42,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "AGENTS.md is self-sufficient: project purpose, directory tree, all task commands, coding conventions, ADR table, git workflow, troubleshooting with cascading fix order.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Removing the required sections from AGENTS.md fails the section grep checks.\n",
       "violation_tests": []
     },
@@ -50,7 +50,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "CLI is primary interface. All operations via task commands. --output json provides machine-readable responses. No protocol layer required.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "'The CLI is the agent interface' is an architectural property (no separate protocol/daemon layer), verified by inspecting the design rather than a single artifact. Adding a non-CLI protocol layer is caught at architecture review.\n",
       "violation_tests": []
     },
@@ -62,7 +62,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its command surface as the data of an OUT-002 success envelope (`catalog --output json`), derived from the live cobra command tree (RootCmd) - the same tree the parser uses - so the catalog cannot drift from the actual surface (anti-drift is structural, not tested-in). The shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag), matching the cross-implementation contract agreed with ckeletin-rust: the required core (long/required/takes_value) is always present and optional fields (short/description/default) are omitted when absent. Derivation and schema are verified by cmd/catalog_test.go and .ckeletin/pkg/catalog.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved"
@@ -76,7 +76,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "A project scaffolded from ckeletin-go never inherits ckeletin-go's own conformance truth. `task init` runs removeFrameworkOnlyArtifacts (.ckeletin/scripts/scaffold/helpers.go), which deletes the generated-evidence and upstream-only conformance artifacts that live outside the framework area \u2014 conformance-mapping.yaml, conformance-report.json, and test/conformance/ \u2014 so a derived project carries neither go's generated evidence nor its reference-only conformance prose (delete over stamp: a stale inherited report is worse than its absence). The framework area (.ckeletin/) is kept wholesale and replaced on update, with its upstream-only gate guarded INERT rather than stripped file-by-file: conform.sh is subject-gated (CKSPEC-ENF-009) \u2014 in a derived project (go.mod module is not the ckeletin-go reference) it declares its subject and exits 0 instead of hard-failing, so an inherited gate never blocks the derived project's release. The strip and the subject-gate no-op are verified end-to-end by test/integration/scaffold_init_test.go (TestScaffoldInit).\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Each check guards a distinct part of the mechanism. Removing the removeFrameworkOnlyArtifacts call from scaffold/main.go drops the strip entirely \u2014 check 1 (the main.go call-site grep) fails. Removing conformance-mapping.yaml from the artifact list in helpers.go makes init leak go's evidence into a derived project \u2014 check 2 (the helpers.go artifact grep) fails. Removing the subject-gate from conform.sh makes the inherited gate hard-fail in a derived project and block its release \u2014 check 3 fails, and TestScaffoldInit's \"conformance gate subject-gated\" subtest fails.\n",
       "violation_tests": []
     },
@@ -86,7 +86,7 @@
       ],
       "enforcement_level": "linter",
       "evidence": ".go-arch-lint.yml defines four layers: commands (cmd/), business (internal/ping, docs, dev, progress, check), infrastructure (.ckeletin/pkg/*, internal/config/commands, internal/ui, internal/xdg). Entry layer is main.go (wiring only; size capped by the ARCH-006 check). task validate:layering passes.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH001_FileOutsideComponent"
@@ -98,7 +98,7 @@
       ],
       "enforcement_level": "linter",
       "evidence": "go-arch-lint enforces directed dependencies. Business mayDependOn infrastructure only. Infrastructure mayDependOn nothing.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH002_ReverseDepBusinessImportsCmd"
@@ -110,7 +110,7 @@
       ],
       "enforcement_level": "linter",
       "evidence": "depOnAnyVendor:false enables vendor import checking. canUse rules allow Cobra and pflag on the commands layer and the output component. Infrastructure, presentation, and business logic cannot import them. The output component is not common, so business logic cannot import pkg/output. The violation tests still reject both imports.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH003_BusinessImportsCobra",
@@ -123,7 +123,7 @@
       ],
       "enforcement_level": "linter",
       "evidence": "go-arch-lint enforces business packages cannot import each other. Each business package mayDependOn infrastructure only.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH004_BusinessImportsBusiness"
@@ -135,7 +135,7 @@
       ],
       "enforcement_level": "linter",
       "evidence": "go-arch-lint enforces infrastructure mayDependOn nothing. Cannot import business or command layers.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH005_InfraImportsBusiness"
@@ -149,7 +149,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "main.go is a minimal wiring-only entry point (run() + error handling), capped at 60 lines by a conform check so the size claim cannot silently rot. validate-package-organization.sh verifies only main.go and main_test.go exist at root. validate-command-patterns.sh enforces the command-layer limits (run* functions \u226430-line target / 35 hard, command files \u226480 advisory).\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH006_OversizedCommand",
@@ -162,7 +162,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "validate-package-organization.sh checks all Go files are in designated directories (cmd/, internal/, pkg/, .ckeletin/). Only main.go/main_test.go at root.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH007_GoFileInRoot"
@@ -174,7 +174,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "CHANGELOG.md exists in repository root.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_CL001_MissingChangelogMd"
@@ -182,68 +182,77 @@
     },
     "CKSPEC-CL-002": {
       "checks": [
-        "grep -qiE 'keepachangelog' CHANGELOG.md",
-        "! grep -E '^### ' CHANGELOG.md | grep -vE '^### (Added|Changed|Deprecated|Removed|Fixed|Security)$' | grep -q ."
+        "go test -count=1 -run '^TestChangelog' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "CHANGELOG.md follows Keep a Changelog: the format is referenced in the header, and every change-group heading is one of the six standard categories (Added, Changed, Deprecated, Removed, Fixed, Security) \u2014 both grep-enforced. Reverse-chronological version order is verified at review/release, not by a check.\n",
-      "status": "met",
-      "violation_evidence": "Dropping the Keep a Changelog reference fails the first check; a non-standard change category heading (e.g. '### Misc') fails the second.\n",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Validate allowed categories and require newest-first releases.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/history_test.go::TestChangelogRejectsInvalidHistory"
+      ]
     },
     "CKSPEC-CL-003": {
       "checks": [
-        "grep -qE '^## \\[.+\\] - [0-9]{4}-[0-9]{2}-[0-9]{2}' CHANGELOG.md"
+        "go test -count=1 -run '^TestChangelog' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "All dates use YYYY-MM-DD format.",
-      "status": "met",
-      "violation_evidence": "A non-ISO-8601 release date fails the date-format grep check.\n",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Parse every dated heading as a calendar date.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/history_test.go::TestChangelogRejectsInvalidHistory"
+      ]
     },
     "CKSPEC-CL-004": {
       "checks": [
-        "grep -qE '^## \\[[0-9]+\\.[0-9]+\\.[0-9]+\\]' CHANGELOG.md"
+        "go test -count=1 -run '^TestChangelog' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "CHANGELOG.md states adherence to SemVer. Version numbers follow MAJOR.MINOR.PATCH throughout.\n",
-      "status": "met",
-      "violation_evidence": "A non-SemVer version header fails the grep check.\n",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Check version syntax and the SemVer statement. Choosing the increment requires review.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/history_test.go::TestChangelogRejectsInvalidHistory"
+      ]
     },
     "CKSPEC-CL-005": {
       "checks": [
-        "grep -qE '^## \\[Unreleased\\]' CHANGELOG.md"
+        "go test -count=1 -run '^TestChangelog' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "[Unreleased] section present at top of CHANGELOG.md.",
-      "status": "met",
-      "violation_evidence": "Removing the Unreleased section fails the grep check.\n",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Require one leading Unreleased heading.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/history_test.go::TestChangelogRejectsInvalidHistory"
+      ]
     },
     "CKSPEC-CL-006": {
       "checks": [],
       "enforcement_level": "honor-system",
-      "evidence": "Changelog entries are human-written at user-relevant granularity. Not git log dumps.\n",
-      "status": "met",
-      "violation_evidence": "Distinguishing human-curated, user-relevant changelog prose from an auto-generated git-log dump is an editorial judgment no grep can make reliably. Enforced at review; a git-log-style dump is caught there.\n",
+      "evidence": "A human may approve CHANGELOG.md unchanged. Only a review record for that text establishes review. No such decision is inferred here.\n",
+      "status": "declared",
+      "violation_evidence": "CHANGELOG.md can pass automated formatting checks without a human having read it. Review is assessed separately for each release.\n",
       "violation_tests": []
     },
     "CKSPEC-CL-007": {
       "checks": [
-        "grep -qE '^\\[.+\\]: https?://.+/compare/' CHANGELOG.md"
+        "go test -count=1 -run '^TestChangelog' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "Reference-style comparison links at bottom of CHANGELOG.md for all versions.\n",
-      "status": "met",
-      "violation_evidence": "Removing the reference-style compare links fails the grep check.\n",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Compare each release with its predecessor and validate the Unreleased target.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/history_test.go::TestChangelogRejectsInvalidHistory"
+      ]
     },
     "CKSPEC-ENF-001": {
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "ADR-014 enforcement audit: 12/14 ADRs fully automated, 1 partial (ADR-008 GoReleaser), 1 honor system (ADR-007 Bubble Tea). 23 automated checks run via task check. Enforcement coverage is verified by human review of the audit table, not a targeted check.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Meta-requirement: the project must prefer automated enforcement. Its satisfaction is the aggregate of the other requirements' enforcement levels (tracked in the ADR-014 audit table and surfaced by the conform report's automated-vs-analysis split), assessed at review rather than by one check.\n",
       "violation_tests": []
     },
@@ -254,7 +263,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "All ladder levels used. Linter: go-arch-lint + golangci-lint. SAST: semgrep rules (.semgrep.yml). Scripts: the validate-*.sh and check-*.sh suites in .ckeletin/scripts/ (counts are deliberately not hand-written here \u2014 they rot). CI: GitHub Actions. Honor system: ADR-007 (documented as last resort). The ladder's existence is verified by review, not a targeted check.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Removing the linter (.golangci.yml) or SAST (.semgrep.yml) config fails the test checks.\n",
       "violation_tests": []
     },
@@ -264,7 +273,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "ADR-014 enforcement audit table documents gaps explicitly. ADR-007: honor system. ADR-008: partial. Gap documentation is verified by human review of the audit table.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "If ADR-014 stops documenting gaps, the grep check fails.\n",
       "violation_tests": []
     },
@@ -274,7 +283,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "ADR-014 contains living enforcement audit table tracking all 14 ADRs with enforcement mechanism, status, and gaps. Table existence verified by review.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "If the ADR-014 audit table is removed, the grep check fails.\n",
       "violation_tests": []
     },
@@ -285,7 +294,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "task conform validates every requirement ID is present in conformance-mapping.yaml before running checks. Missing IDs cause the generator to fail with a non-zero exit code. The mapped count is computed from the mapping and is not restated here, so this sentence cannot go stale. The ENF-008 drift guard rejects a handwritten count even when the number matches.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ENF005_IncompleteMapping"
@@ -296,8 +305,8 @@
         "go test -tags conformance ./test/conformance/..."
       ],
       "enforcement_level": "script",
-      "evidence": "test/conformance/violation_test.go proves enforcement with one violation test per claim across the architecture (ARCH-001..007), output (OUT-001, OUT-005), testing (TEST-003), agent (AGENT-001, AGENT-002, AGENT-006), changelog (CL-001) and conformance-tooling (ENF-005, ENF-006, ENF-007, ENF-010 plus mapping-YAML/yq/report-sync integrity) claims. Requirements with honor-system enforcement are exempt; claims above honor-system without a violation test carry a written violation_evidence analysis instead (spec v0.4.0+), which TestViolation_ENF006_MissingViolationTestFlagged verifies for every enforcement level. Run with: go test -tags conformance ./test/conformance/...\n",
-      "status": "met",
+      "evidence": "task conform requires a violation test or written evidence for every declaration above honor-system. A one-row fixture removes the evidence while retaining a passing command and a synchronized report. The gate must reject the declaration.\n",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ENF006_MissingViolationTestFlagged"
@@ -305,27 +314,29 @@
     },
     "CKSPEC-ENF-007": {
       "checks": [
-        "grep -q 'Feedback signals' .ckeletin/scripts/conform.sh"
+        "go test -tags conformance ./test/conformance -run '^TestViolation_ENF007_FeedbackSignalsProduced$'"
       ],
       "enforcement_level": "script",
       "evidence": "task conform automatically reports feedback signals when a requirement's enforcement_level is above honor-system without a violation test or violation evidence. Signals are structural, not volitional.\n",
-      "status": "met",
-      "violation_evidence": "The violation test verifies the conform script contains feedback signal logic (string presence), not that it produces correct output \u2014 running conform.sh from within the conformance test suite causes infinite recursion. Behavioral proof: task conform output shows feedback signals when enforcement claims lack violation tests. File: .ckeletin/scripts/conform.sh (FEEDBACK_FILE logic). File: test/conformance/violation_test.go (TestViolation_ENF007).\n",
-      "violation_tests": []
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/violation_test.go::TestViolation_ENF007_FeedbackSignalsProduced"
+      ]
     },
     "CKSPEC-ENF-008": {
       "checks": [
         "grep -q 'machine-anchored' .ckeletin/scripts/conform.sh",
-        "grep -q 'met but unanchored' .ckeletin/scripts/conform.sh",
+        "grep -q 'declared but unanchored' .ckeletin/scripts/conform.sh",
         "grep -q 'dangling anchor' .ckeletin/scripts/lib/anchor.sh",
         "grep -q 'anchor_resolve' .ckeletin/scripts/conform.sh",
         "grep -q 'evidence_count_drift' .ckeletin/scripts/conform.sh",
         "grep -q 'evidence_count_drift' .ckeletin/scripts/lib/evidence-drift.sh"
       ],
       "enforcement_level": "script",
-      "evidence": "conform.sh fails if any requirement claimed met lacks both an automated check and a violation_evidence anchor \u2014 no unanchored met-claims. Anchors must also RESOLVE, not merely be present (#15, v0.11.0): a violation_test `file::symbol` anchor hard-fails when the file is missing or the named symbol is not defined in it \u2014 a renamed/removed test still cited by its old name is a dangling anchor and is rejected, so a stale anchor can never pass as proof. The resolution logic is extracted to .ckeletin/scripts/lib/anchor.sh (anchor_resolve) and unit-tested across all branches by the violation_test below. Met requirements are tallied as machine-anchored vs analysis-with-evidence and the split is printed. The same gate rejects a handwritten requirement count in evidence, including one that matches the mapped total.\n",
-      "status": "met",
-      "violation_evidence": "The presence/tally half: stripping a met requirement's checks and violation_evidence makes task conform fail with \"met but unanchored\". File: .ckeletin/scripts/conform.sh (anchoring gate + tally) + .ckeletin/scripts/lib/anchor.sh (resolution).\n",
+      "evidence": "conform.sh fails if any declaration lacks both an automated check and a violation_evidence anchor \u2014 no unanchored declarations. Anchors must also RESOLVE, not merely be present (#15, v0.11.0): a violation_test `file::symbol` anchor hard-fails when the file is missing or the named symbol is not defined in it \u2014 a renamed/removed test still cited by its old name is a dangling anchor and is rejected, so a stale anchor can never pass as proof. The resolution logic is extracted to .ckeletin/scripts/lib/anchor.sh (anchor_resolve) and unit-tested across all branches by the violation_test below. Declarations are tallied as machine-anchored vs analysis-with-evidence and the split is printed. The same gate rejects a handwritten requirement count in evidence, including one that matches the mapped total.\n",
+      "status": "declared",
+      "violation_evidence": "The presence/tally half: stripping a declaration's checks and violation_evidence makes task conform fail with \"declared but unanchored\". File: .ckeletin/scripts/conform.sh (anchoring gate + tally) + .ckeletin/scripts/lib/anchor.sh (resolution).\n",
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ENF008_AnchorResolution"
       ]
@@ -338,7 +349,7 @@
       ],
       "enforcement_level": "ci",
       "evidence": ".github/workflows/ci.yml defines a CKSPEC Conformance job that runs task conform; the release job declares needs: [test-matrix, build, conformance], so no release can publish while conformance fails. The gate declares its SUBJECT (CKSPEC-ENF-009 v0.9.0): conform.sh runs the full check in the ckeletin-go reference repo, but in a derived project (go.mod module is not the reference) it announces \"subject: derived project ... no implementation-conformance to verify ... no-op by design\" and exits 0 \u2014 so an inherited gate neither blocks the derived project's release nor silently passes as proven conformance. A scheduled run opens a deduplicated drift issue. Verified end-to-end via workflow_dispatch with the conformance job green, and by the subject-gate no-op subtest in test/integration/scaffold_init_test.go.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Enforcement is CI-structural \u2014 a job dependency in the release pipeline that a unit test cannot exercise. Proof is the workflow itself: the release job's needs: list includes conformance, so the release will not run while the conformance job fails. File: .github/workflows/ci.yml (conformance job + release needs).\n",
       "violation_tests": []
     },
@@ -350,7 +361,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "ckeletin-go publishes conformance-report.json \u2014 a deterministic, machine-readable projection of this mapping generated by gen-conformance-report.sh (yq extracts data, python canonicalizes formatting; no timestamp). task conform regenerates it in-memory and fails on drift (the report-sync guard), and the spec repo's aggregate_conformance.py consumes the published report instead of hand-authoring conformance/ckeletin-go.yaml.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ConformReport_OutOfSyncRejected"
@@ -364,7 +375,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "ckeletin-go's tree-walking scanners bound their traversal to the project's own sources and do not descend into nested repository or worktree checkouts. The shared exclusion lives in .ckeletin/scripts/lib/check-output.sh (skips .claude/worktrees/ and any directory carrying its own go.mod \u2014 a nested module is never part of this module's walk); the formatter (format-go.sh) shares that exclusion, and the architecture linter (.go-arch-lint.yml) excludes .claude/ as well. Surfaced by #123 (reported by daana-cli): a scanner descended into Claude Code's worktree directory and broke on stale nested module checkouts. Verified by test/integration/scanner_exclusion_test.go (TestScannersExcludeClaudeWorktrees): format check, format fix, layering validation, and \u2014 in CI, where semgrep is present \u2014 the SAST scan each ignore a stale worktree.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Removing the .claude/worktrees exclusion from check-output.sh (or the arch-lint config) lets the scanners descend into nested worktree checkouts again \u2014 the corresponding grep check fails, and TestScannersExcludeClaudeWorktrees fails (a stale worktree's unbuildable code is walked and flagged, or breaks the scan).\n",
       "violation_tests": []
     },
@@ -374,7 +385,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "ADR-013 defines 3-stream model. Logger writes console to stderr, file to JSON. internal/ui renders to stdout. validate-output-patterns.sh enforces separation.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_OUT001_BusinessUsesOsStdout"
@@ -393,7 +404,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "The global --output text|json flag (cmd/root.go PersistentPreRunE) activates JSON mode for every production command, each emitting the standard envelope to stdout: ping (ui.RenderSuccess), docs config (docs.GenerateJSON), config validate (ui.RenderValidationJSON), catalog, and --version (renderVersion). Stderr logging is silenced in JSON mode. Behavioral proof: the TestOutputJSON_* suite plus command-specific JSON tests execute each command with --output json and assert a single valid envelope. In JSON mode the envelope status and the process exit agree: success exits 0 and error exits the non-zero code the command chose (output.Execute, output.ExitCodeOf, output.StatusAgrees). A command annotated ckeletin:out-002-exempt prints its native output, and output.EnvelopeExemptions lists those commands. `completion` is exempt because the shell sources the script. Dev-only commands (check, dev *) are compiled out of production builds (//go:build dev) so they are not part of the released command surface.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Removing the JSON plumbing from the output package, the renderer, or any per-command wiring (docs config, config validate, catalog, --version) fails the per-file greps above. Behavioral coverage: cmd/output_json_test.go, cmd/docs_json_test.go, cmd/config_validate_json_test.go, cmd/catalog_test.go and cmd/version_output_test.go fail if any of those commands stops emitting a valid envelope under --output json.\n",
       "violation_tests": []
     },
@@ -405,7 +416,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "JSONEnvelope struct in .ckeletin/pkg/output/json.go emits the TOTAL envelope: all four top-level keys \u2014 status, command, data, error \u2014 carry no `omitempty`, so every key is present in every envelope and an absent value (data on error, error on success) is emitted as JSON null rather than omitted. The error object is itself total {code, message} (#40, v0.11.0): JSONError.Code is a *string with `json:\"code\"` (no omitempty), so an error with no classification still emits \"code\": null \u2014 present, never dropped. JSONResponder interface for custom payloads. The command value is the full path without the program name (output.CommandID): a nested command is `docs config`, a top-level command is its name alone, and `--version` reports `version`. A failure before a command resolves uses JSON null. Verified by unit tests, including TestRenderJSON_ErrorCodeNullWhenAbsent which asserts a code-less error serializes \"code\": null.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Removing the JSONEnvelope struct fails the first grep check; adding `omitempty` to any of the four envelope keys or to JSONError.Code (which would drop a key when absent instead of emitting null) fails the second.\n",
       "violation_tests": []
     },
@@ -417,7 +428,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "The audit stream is on by default. app.log.file_enabled defaults to true, and an explicit false opts out. A fresh command creates ./logs/<app>.log (directory 0700, file 0600). An unwritable log directory fails the command with one JSON error envelope, a non-zero exit, and no panic (TestRun_DefaultAuditFile, TestRun_DefaultAuditUnwritable). RenderSuccess and RenderError in internal/ui/renderer.go log.Debug() raw data to the audit log file while rendering formatted text to stdout; debug level reaches the file logger without polluting the console. Commands that stream generated artifacts shadow-log the operation's metadata rather than the full artifact: docs config records format, output file and content size (internal/docs/json.go, cmd/docs.go), and completion's shell scripts are cobra-generated artifacts. This metadata-not-artifact narrowing for generated artifacts is a documented project interpretation of OUT-004 (verbatim multi-KB artifacts would bloat the audit stream without adding evidence) \u2014 flagged upstream as spec feedback. Verified by unit tests.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Removing the shadow log.Debug from the renderer or from the docs JSON path fails the grep checks.\n",
       "violation_tests": []
     },
@@ -427,7 +438,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "validate-output-patterns.sh detects fmt.Print* and os.Stdout in internal/* (excluding tests). Business logic must use internal/ui for output. Documented scan exemptions: ui/ and logger/ ARE the rendering/audit layers, testutil/ is test plumbing, and progress/ touches os.Stdout only for terminal detection (IsInteractive(os.Stdout) in internal/progress/terminal.go) plus dev-build-only demo rendering \u2014 none of these emit business output directly.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_OUT005_BusinessUsesFmtPrint"
@@ -441,7 +452,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "cmd/root.go composes the --version string as \"<version>, commit <commit>, built at <date>, tree <state>\" \u2014 all four OUT-006 fields including dirty-tree state. Uninjected builds degrade to explicit \"unknown\" (Version/Commit/Date default to versionUnknown, never empty). treeState() resolves clean/dirty/unknown from the Dirty ldflag (GoReleaser {{ .IsGitDirty }}), the git-describe \"-dirty\" suffix (Taskfile builds), or degrades to \"unknown\". --version honors --output json via renderVersion (versionData envelope with version/commit/date/tree).\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Dropping any of the four fields from versionString(), the unknown-degradation defaults, or the JSON envelope path fails the greps and the behavioral tests the third check runs (TestVersionString_SurfacesAllFourFields, TestTreeState, TestBuildIdentityDefaults_UninjectedBuild, TestVersionFlag_JSONOutput in cmd/version_output_test.go), so the regression cannot land green.\n",
       "violation_tests": []
     },
@@ -449,19 +460,21 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "TDD mandatory per AGENTS.md and CLAUDE.md. Process discipline enforced through agent instructions, not tooling.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "TDD is a temporal property \u2014 'the failing test was written before the implementation' is not observable in the committed artifact, so no static check can decide it. Mandated by AGENTS.md/CLAUDE.md; a violation (implementation with no prior failing test) is caught at code review, not by tooling.\n",
       "violation_tests": []
     },
     "CKSPEC-TEST-002": {
       "checks": [
-        "test -f .ckeletin/scripts/check-coverage-project.sh"
+        "go test -count=1 -run '^TestStatementCoverageBoundary$' ./test/conformance"
       ],
       "enforcement_level": "script",
-      "evidence": "check-coverage-project.sh enforces 85% minimum. Pre-push hook runs coverage check. Current coverage: 90.3%.\n",
-      "status": "met",
-      "violation_evidence": "Destructive-to-test: reducing coverage below 85% to trigger the check would break the test suite. Enforcement mechanism is the script and its pre-push hook integration. File: .ckeletin/scripts/check-coverage-project.sh (MINIMUM_COVERAGE=85). File: .ckeletin/configs/lefthook.base.yml (pre-push runs coverage).\n",
-      "violation_tests": []
+      "evidence": "The project gate runs .ckeletin/scripts/check-coverage-project.sh. Coverage measurements belong to the run that produced them.\n",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/coverage_floor_test.go::TestStatementCoverageBoundary"
+      ]
     },
     "CKSPEC-TEST-003": {
       "checks": [
@@ -469,7 +482,7 @@
       ],
       "enforcement_level": "sast",
       "evidence": "Semgrep rule ckeletin-no-mock-frameworks detects gomock/mockery/ testify-mock imports in Go files. Violation test creates a file with a gomock import and verifies semgrep catches it.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_TEST003_MockFrameworkImport"
@@ -479,7 +492,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "AGENTS.md mandates atomic commits. Process discipline enforced through agent instructions and code review.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Whether a commit atomically pairs a test with its implementation is a review judgment over commit contents, not a mechanically decidable property. Mandated by AGENTS.md and enforced at review.\n",
       "violation_tests": []
     },
@@ -489,7 +502,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "The Consumer acceptance PR job passes the checked-out head to the pinned shared suite. It initializes a fresh application and exercises previously released updaters, nested commands, project defaults and failure recovery.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "test/conformance/consumer_test.go TestConsumerAcceptancePR rejects a missing runner, a floating runner reference or the wrong checkout. The shared suite rejects a mismatched commit and a broken update.\n",
       "violation_tests": []
     },
@@ -500,7 +513,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "task check runs .ckeletin/scripts/check-framework-updates.sh as a non-fatal footer. The script compares .ckeletin/VERSION with ckeletin-upstream/main and prints when upstream is a newer semver. It names task ckeletin:update. It exits 0, skips when CI is set, skips when CKELETIN_SKIP_UPDATE_CHECK=1, stays silent when the fetch fails or the remote is missing, and does not run in the upstream module. A commit that does not change VERSION does not notify. A local version ahead of upstream does not notify.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "test/integration/framework_update_nudge_test.go asserts the notice, the non-version commit, the local-ahead case, CI, the opt-out, and a failed fetch. TestUpdateNudge_IgnoresNonVersionCommit is the violation case: a .ckeletin/ commit that leaves VERSION unchanged must not print \"Framework update available\".\n",
       "violation_tests": []
     },
@@ -516,7 +529,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "task ckeletin:update replaces only .ckeletin/ from an explicit ref (version=) or from ckeletin-upstream/main. Before that replacement, .ckeletin/scripts/framework-local-diff.sh compares the project tree with upstream at the commit whose .ckeletin/VERSION equals the version the project records. Names the update itself rewrites are not a local difference. Any other difference is. Uncommitted changes always stop, even when discard_local=1. A committed local difference stops unless discard_local=1, which says it discarded and then replaces only .ckeletin/. Dry-run prints the difference and changes nothing. The compatibility check stops without modifying the tree when a local difference exists, and otherwise applies the candidate and restores it. The command prints the framework version before and after (v$OLD_VERSION \u2192 v$NEW_VERSION). .ckeletin/VERSION is that version. version= is a git tag, a pin, not a second version.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_UncommittedStopsEvenWhenDiscard, TestFrameworkLocalDiff_CommittedExtraFileStops, TestFrameworkLocalDiff_DryRunShowsExtraFile, and TestFrameworkLocalDiff_CompatibilityDoesNotModify are the stop cases. TestFrameworkLocalDiff_NameRewritesDoNotStop is the rewrite exclusion. TestFrameworkLocalDiff_DiscardExtraFile is the explicit discard. .ckeletin/Taskfile.yml calls the guard before git rm and git checkout. docs/framework-updates.md describes the same stop.\n",
       "violation_tests": []
     },
@@ -529,7 +542,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "task ckeletin:check-update format=json prints current, latest, and update_available from the same script as the notice. task ckeletin:update prints CKELETIN_UPDATE_RESULT with from, to, committed, and discarded. A stop uses status stopped, reason uncommitted, local_difference, or unknown_version, to null, committed false, and discarded false. A kept replacement sets discarded true only when a committed difference was discarded.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "test/integration/framework_update_nudge_test.go TestUpdateNudge_JSON parses the object and requires current, latest, and update_available. test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_CommittedExtraFileStops and TestFrameworkLocalDiff_UnknownVersionStops require the stopped object. The update result line is CKELETIN_UPDATE_RESULT in .ckeletin/Taskfile.yml.\n",
       "violation_tests": []
     },
@@ -541,7 +554,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "The registry is the source of which options exist and of the framework default. A derived project replaces a default from internal/projectdefaults/ckeletin-project.toml, which is embedded and applied by config.ApplyProjectDefaultsTOML after config.SetDefaults and before the config file is read. The file is outside .ckeletin/, so task ckeletin:update leaves it in place. Precedence is the invocation flag, then the environment, then the project config file, then this project default, then the framework default. ApplyProjectDefaultsTOML only calls viper.SetDefault, so a flag, an environment variable, and a config file still win. An unknown option name or an unknown table fails when the document is loaded and does not change a default already applied. An empty [defaults] table changes nothing.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/pkg/config/project_defaults_test.go TestApplyProjectDefaultsTOML_ReplacesFrameworkDefault, TestApplyProjectDefaultsTOML_ConfigFileWins, TestApplyProjectDefaultsTOML_EnvWins, and TestApplyProjectDefaultsTOML_UnknownKey are the precedence and unknown key cases. internal/projectdefaults/defaults_test.go TestProjectDefaultsFileOutsideFramework requires the file to live outside .ckeletin/. TestRootAppliesEmbeddedDefaultsBeforeConfigFile requires the apply call to sit after SetDefaults and before viper.ReadInConfig.\n",
       "violation_tests": []
     },
@@ -551,17 +564,19 @@
       ],
       "enforcement_level": "test",
       "evidence": "The updater restricts its commit to managed paths. Failed validation leaves the candidate for inspection and blocks a blind retry. The PR suite verifies the restored index and running application after an interrupted checkout and after failed validation.\n",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_CommitOnlyFramework stages unrelated work. TestFrameworkLocalDiff_FailedValidationNeverCommits requires HEAD to remain unchanged on failure.\n",
       "violation_tests": []
     }
   },
-  "spec_version": "0.15.0",
+  "scope": "declarations",
+  "spec_sha256": "d1defcd690f3265ac6a600e5582a99fd45e9a337160cbae99e0054e6047a6b9a",
+  "spec_version": "0.16.0",
   "summary": {
+    "declared": 48,
     "deferred": 0,
-    "met": 48,
+    "not-met": 0,
     "partial": 0,
-    "passed": true,
     "total": 48
   }
 }
