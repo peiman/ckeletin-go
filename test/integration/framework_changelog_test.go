@@ -402,6 +402,36 @@ func TestGenerateCommandMigration_SilentWhenTheProjectTaskForwards(t *testing.T)
 	assert.NotContains(t, string(out), "does not forward to ckeletin:generate:command")
 }
 
+func TestRenderMigrationPreservesConsumerRules(t *testing.T) {
+	script, err := filepath.Abs("../../.ckeletin/scripts/migrate-post-update.sh")
+	require.NoError(t, err)
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".ckeletin", "pkg", "render"), 0o755))
+	config := filepath.Join(dir, ".go-arch-lint.yml")
+	legacy := "components:\n  output:\n    in:\n      - .ckeletin/pkg/output/**\n" +
+		"  custom:\n    in: service\ndeps:\n  output:\n    mayDependOn:\n      - infrastructure\n" +
+		"  presentation:\n    mayDependOn:\n      - output\n      - custom # keep\n"
+	require.NoError(t, os.WriteFile(config, []byte(legacy), 0o640))
+	run := func() string {
+		cmd := exec.Command("bash", script)
+		cmd.Dir = dir
+		body, runErr := cmd.CombinedOutput()
+		require.NoError(t, runErr, string(body))
+		result, readErr := os.ReadFile(config)
+		require.NoError(t, readErr)
+		return string(result)
+	}
+	first := run()
+	assert.Contains(t, first, ".ckeletin/pkg/render/**")
+	assert.Contains(t, first, "  output:\n    mayDependOn:\n      - render\n      - infrastructure")
+	assert.Contains(t, first, "  presentation:\n    mayDependOn:\n      - render\n      - output\n      - custom # keep")
+	assert.Equal(t, first, run())
+	// A custom layout without a final newline must stay byte-for-byte intact.
+	custom := "components:\n  output:\n    in: mine/**\ndeps:\n  output:\n    mayDependOn: []"
+	require.NoError(t, os.WriteFile(config, []byte(custom), 0o640))
+	assert.Equal(t, custom, run())
+}
+
 func TestOutputComponentMigration_MovesWritersAndLeavesBusinessImports(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	require.NoError(t, err)

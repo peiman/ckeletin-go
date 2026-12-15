@@ -131,6 +131,27 @@ import _ "github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
 // Violation: business logic imports Cobra directly
 // ---------------------------------------------------------------------------
 
+func TestViolation_ARCH003_RenderingBoundary(t *testing.T) {
+	if testing.Short() {
+		t.Skip("violation tests modify the source tree")
+	}
+	for _, tt := range []struct{ folder, pkg, target string }{
+		{".ckeletin/pkg/render", "render", "github.com/spf13/cobra"},
+		{".ckeletin/pkg/render", "render", "github.com/spf13/pflag"},
+		{"internal/ui", "ui", "github.com/peiman/ckeletin-go/.ckeletin/pkg/output"},
+		{"internal/ping", "ping", "github.com/peiman/ckeletin-go/.ckeletin/pkg/render"},
+	} {
+		t.Run(tt.pkg+"_"+filepath.Base(tt.target), func(t *testing.T) {
+			t.Cleanup(writeViolationFile(t, tt.folder+"/render_violation.go",
+				"package "+tt.pkg+"\nimport _ \""+tt.target+"\"\n"))
+			body, status := runCheck(t, "go-arch-lint", "check")
+			require.Equal(t, 1, status, body)
+			assert.Contains(t, body, "render_violation.go")
+			assert.Contains(t, body, tt.target)
+		})
+	}
+}
+
 func TestViolation_ARCH003_BusinessImportsCobra(t *testing.T) {
 	if testing.Short() {
 		t.Skip("violation tests modify the source tree")

@@ -190,6 +190,7 @@ Projects that use it are listed in [SHOWCASE.md](SHOWCASE.md).
 ckeletin-go follows a principled architecture with automated enforcement:
 
 - **Layered architecture** — 4-layer pattern (Entry → Command → Business Logic → Infrastructure) with validation ([ADR-009](.ckeletin/docs/adr/009-layered-architecture-pattern.md))
+- **JSON rendering** — Presentation code uses `.ckeletin/pkg/render` with only the Go standard library. Commands use `.ckeletin/pkg/output` for Cobra integration. Existing output callers keep their API ([ADR-015](.ckeletin/docs/adr/015-rendering-boundary.md)).
 - **Ultra-thin commands** — run functions ≤30 lines (enforced), delegate to business logic ([ADR-001](.ckeletin/docs/adr/001-ultra-thin-command-pattern.md))
 - **Centralized configuration** — Type-safe registry with auto-generated constants ([ADR-002](.ckeletin/docs/adr/002-centralized-configuration-registry.md))
 - **Dependency injection** — Over mocking, for testability ([ADR-003](.ckeletin/docs/adr/003-dependency-injection-over-mocking.md))

@@ -9,6 +9,7 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Changed
 
+- `pkg/render` now owns JSON envelopes and completed writes. `pkg/output` keeps its existing API and handles Cobra integration. Updating a recognized lint configuration adds the renderer without rewriting application imports.
 - The upstream conformance command checks the spec digest and reports mapping checks separately from verified behavior. Derived projects still skip upstream declarations.
 
 ## [0.2.24] - 2026-12-13

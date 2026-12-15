@@ -11,7 +11,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 	"github.com/rs/zerolog/log"
 )
 
@@ -59,9 +59,9 @@ func (g *Generator) GenerateJSON(w io.Writer) error {
 		Int("content_bytes", len(result.Content)).
 		Msg("Documentation generated in JSON output mode")
 
-	return output.RenderJSON(w, output.JSONEnvelope{
+	return render.RenderJSON(w, render.JSONEnvelope{
 		Status:  "success",
-		Command: output.CommandName(),
+		Command: render.CommandName(),
 		Data:    result,
 	})
 }

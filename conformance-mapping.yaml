@@ -26,11 +26,10 @@ requirements:
     status: declared
     enforcement_level: linter
     evidence: >
-      .go-arch-lint.yml defines four layers: commands (cmd/), business
-      (internal/ping, docs, dev, progress, check), infrastructure
-      (.ckeletin/pkg/*, internal/config/commands, internal/ui, internal/xdg).
-      Entry layer is main.go (wiring only; size capped by the ARCH-006
-      check). task validate:layering passes.
+      main.go starts the command layer (cmd and its output adapter).
+      Business logic lives in internal/ping, internal/dev and internal/progress.
+      Shared services include configuration, logging and JSON rendering.
+      Presentation packages use render directly.
     checks:
       - "task validate:layering"
     violation_tests:
@@ -53,15 +52,15 @@ requirements:
     status: declared
     enforcement_level: linter
     evidence: >
-      depOnAnyVendor:false enables vendor import checking. canUse rules
-      allow Cobra and pflag on the commands layer and the output component.
-      Infrastructure, presentation, and business logic cannot import them.
-      The output component is not common, so business logic cannot import
-      pkg/output. The violation tests still reject both imports.
+      Cobra and pflag are restricted to cmd and its output adapter.
+      Presentation calls pkg/render directly. TestRenderingDependencies
+      checks the renderer uses only the standard library and presentation
+      packages cannot reach Cobra or the adapter.
     checks:
       - "task validate:layering"
     violation_tests:
       - "test/conformance/violation_test.go::TestViolation_ARCH003_BusinessImportsCobra"
+      - "test/conformance/violation_test.go::TestViolation_ARCH003_RenderingBoundary"
       - "test/conformance/violation_test.go::TestViolation_BusinessImportsOutputWriters"
 
   CKSPEC-ARCH-004:
@@ -482,7 +481,7 @@ requirements:
     status: declared
     enforcement_level: script
     evidence: >
-      JSONEnvelope struct in .ckeletin/pkg/output/json.go emits the TOTAL
+      JSONEnvelope struct in .ckeletin/pkg/render/json.go emits the TOTAL
       envelope: all four top-level keys — status, command, data, error — carry
       no `omitempty`, so every key is present in every envelope and an absent
       value (data on error, error on success) is emitted as JSON null rather
@@ -497,9 +496,9 @@ requirements:
       including TestRenderJSON_ErrorCodeNullWhenAbsent which asserts a
       code-less error serializes "code": null.
     checks:
-      - "grep -rq 'type JSONEnvelope' .ckeletin/pkg/output"
+      - "grep -rq 'type JSONEnvelope struct' .ckeletin/pkg/render/json.go"
       - |-
-        ! grep -qE 'json:"(status|command|data|error|code)[^"]*,omitempty"' .ckeletin/pkg/output/json.go
+        ! grep -qE 'json:"(status|command|data|error|code)[^"]*,omitempty"' .ckeletin/pkg/render/json.go
       - "grep -q 'func CommandID' .ckeletin/pkg/output/command.go"
     violation_tests: []
     violation_evidence: >

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 	"github.com/peiman/ckeletin-go/pkg/checkmate"
 )
 
@@ -134,7 +134,7 @@ type CheckJSONItem struct {
 }
 
 // CheckJSONResult represents the full check output in JSON mode.
-// Implements output.JSONResponder for custom JSON envelope data.
+// Implements render.JSONResponder for custom JSON envelope data.
 type CheckJSONResult struct {
 	Passed bool            `json:"passed"`
 	Total  int             `json:"total"`
@@ -142,7 +142,7 @@ type CheckJSONResult struct {
 	Checks []CheckJSONItem `json:"checks"`
 }
 
-// JSONResponse implements output.JSONResponder.
+// JSONResponse implements render.JSONResponder.
 func (r CheckJSONResult) JSONResponse() interface{} {
 	return r
 }
@@ -180,7 +180,7 @@ func (e *Executor) Execute(ctx context.Context) error {
 	var totalPassed, totalFailed int
 	startTime := time.Now()
 
-	jsonMode := output.IsJSONMode()
+	jsonMode := render.IsJSONMode()
 
 	for _, category := range categories {
 		var results []allCheckResult
@@ -214,16 +214,16 @@ func (e *Executor) Execute(ctx context.Context) error {
 	if jsonMode {
 		jsonResult := toJSONResult(allResults, totalPassed, totalFailed)
 		status := "success"
-		var jsonErr *output.JSONError
+		var jsonErr *render.JSONError
 		if totalFailed > 0 {
 			status = "error"
-			jsonErr = &output.JSONError{
+			jsonErr = &render.JSONError{
 				Message: fmt.Sprintf("%d of %d checks failed", totalFailed, totalPassed+totalFailed),
 			}
 		}
-		if err := output.RenderJSON(e.writer, output.JSONEnvelope{
+		if err := render.RenderJSON(e.writer, render.JSONEnvelope{
 			Status:  status,
-			Command: output.CommandName(),
+			Command: render.CommandName(),
 			Data:    jsonResult.JSONResponse(),
 			Error:   jsonErr,
 		}); err != nil {
@@ -232,7 +232,7 @@ func (e *Executor) Execute(ctx context.Context) error {
 		// The single envelope is written. Signal a non-zero exit on failure
 		// (without main.go emitting a second envelope); nil on success.
 		if totalFailed > 0 {
-			return output.ErrRendered
+			return render.ErrRendered
 		}
 		return nil
 	}

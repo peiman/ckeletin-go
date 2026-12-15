@@ -73,7 +73,7 @@ Semgrep rule `ckeletin-log-error-and-return` rejects `log.Error()` followed by a
 
 ## JSON Output Mode
 
-`--output json` writes exactly one JSON envelope to stdout and silences the console logger. The audit log file still receives entries. Config key `config.KeyAppOutputFormat` (`app.output_format`, `text` or `json`). Commands that call `ui.RenderSuccess` get the envelope for free. Custom shapes implement `output.JSONResponder`. Types live in `.ckeletin/pkg/output/json.go`.
+`--output json` writes exactly one JSON envelope to stdout and silences the console logger. The audit log file still receives entries. Config key `config.KeyAppOutputFormat` (`app.output_format`, `text` or `json`). Commands that call `ui.RenderSuccess` get the envelope for free. Custom shapes implement `output.JSONResponder`. The types live in `.ckeletin/pkg/render/json.go`. Use `render` in presentation code and `output` for Cobra integration. See [ADR-015](.ckeletin/docs/adr/015-rendering-boundary.md).
 
 ## Testing
 

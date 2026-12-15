@@ -10,7 +10,7 @@ import (
 	"io"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config/validator"
-	"github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 )
 
 // validationData is the machine-readable config-validation payload for
@@ -26,14 +26,14 @@ type validationData struct {
 // RenderValidationJSON emits the single JSON envelope for a config-validation
 // result. exitErr (from validator.ExitCodeForResult) determines the envelope
 // status and error message; the caller keeps ownership of the process exit
-// signal (output.ErrRendered). A non-nil return means the envelope could not
+// signal (render.ErrRendered). A non-nil return means the envelope could not
 // be written, not that validation failed.
 func RenderValidationJSON(out io.Writer, result *validator.Result, exitErr error) error {
 	status := "success"
-	var jsonErr *output.JSONError
+	var jsonErr *render.JSONError
 	if exitErr != nil {
 		status = "error"
-		jsonErr = &output.JSONError{Message: exitErr.Error()}
+		jsonErr = &render.JSONError{Message: exitErr.Error()}
 	}
 	data := validationData{
 		Valid:      result.Valid,
@@ -47,9 +47,9 @@ func RenderValidationJSON(out io.Writer, result *validator.Result, exitErr error
 	if data.Warnings == nil {
 		data.Warnings = []string{}
 	}
-	if err := output.RenderJSON(out, output.JSONEnvelope{
+	if err := render.RenderJSON(out, render.JSONEnvelope{
 		Status:  status,
-		Command: output.CommandName(),
+		Command: render.CommandName(),
 		Data:    data,
 		Error:   jsonErr,
 	}); err != nil {

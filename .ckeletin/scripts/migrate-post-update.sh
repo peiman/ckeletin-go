@@ -30,7 +30,8 @@ rewrite_arch_lint() (
     trap 'rm -f "$tmp"' EXIT
     cp -p "$file" "$tmp"
     awk "$1" "$file" > "$tmp"
-    if ! cmp -s "$file" "$tmp"; then
+    # A migration can decline an unfamiliar layout by emitting no replacement.
+    if [ -s "$tmp" ] && ! cmp -s "$file" "$tmp"; then
         mv "$tmp" "$file"
     fi
 )
@@ -312,4 +313,42 @@ if importers:
     for rel in sorted(importers):
         print(f"     - {rel}")
 PY
+fi
+
+# Migration 8: the command adapter now imports the standard-library renderer.
+# Existing presentation code may still use the old output API. Add the new
+# dependency without taking that permission away or rewriting project sources.
+if [ -d .ckeletin/pkg/render ] && [ -f .go-arch-lint.yml ] \
+    && ! grep -Eq '^  render:|\.ckeletin/pkg/render/' .go-arch-lint.yml; then
+    rewrite_arch_lint '
+    {
+        lines[NR]=$0
+        sub(/\r$/, "")
+        if (/^[^ #]/) { section=$1; component="" }
+        if (/^  [^ #]/) component=$1
+        if (section=="components:" && component=="output:") {
+            if (/^  output:$/) start=NR
+            if ($0=="      - .ckeletin/pkg/output/**") known=1
+        }
+        if (section=="deps:" && /^    mayDependOn:$/) {
+            if (component=="output:") adapter=NR
+            if (component=="presentation:") presentation=NR
+        }
+    }
+    END {
+        if (!(known && start && adapter)) {
+            print "   Review .go-arch-lint.yml for the new .ckeletin/pkg/render package." > "/dev/stderr"
+            exit
+        }
+        for (i=1; i<=NR; i++) {
+            cr=lines[i] ~ /\r$/ ? "\r" : ""
+            if (i==start) {
+                print "  render:" cr
+                print "    in:" cr
+                print "      - .ckeletin/pkg/render/**" cr
+            }
+            print lines[i]
+            if (i==adapter || i==presentation) print "      - render" cr
+        }
+    }'
 fi

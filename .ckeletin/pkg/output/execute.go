@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -75,9 +76,7 @@ func SetAfterRun(fn func()) {
 // the arguments and can still print one JSON envelope. An unresolved command
 // marshals command as JSON null.
 func Execute(root *cobra.Command) (code int) {
-	rendered = false
-	renderedStatus = ""
-	renderedErrorMessage = ""
+	render.ResetResult()
 	pinned := modePinned
 	modePinned = false
 	resolvedPhase = phaseUnset
@@ -126,8 +125,8 @@ func Execute(root *cobra.Command) (code int) {
 // the exit code that agrees with a document the command already wrote.
 func successExit(executed *cobra.Command) int {
 	writeEmptySuccess(executed)
-	if rendered && renderedStatus == "error" {
-		msg := renderedErrorMessage
+	if result := render.LastResult(); result.Status == "error" {
+		msg := result.ErrorMessage
 		if msg == "" {
 			msg = "command failed"
 		}
@@ -144,14 +143,15 @@ func renderFailure(executed, root *cobra.Command, err error) int {
 	if !commandNameSet {
 		SetCommandFrom(executed)
 	}
-	if rendered && renderedStatus == "success" {
+	result := render.LastResult()
+	if result.Status == "success" {
 		// The process still exits 0. The error must not disappear: the audit
 		// record is the only place it goes.
 		noteFailure(executed, err, 0)
 		return 0
 	}
 	code := ExitCodeOf(err)
-	if rendered && renderedStatus == "error" {
+	if result.Status == "error" {
 		if !StatusAgrees("error", code) {
 			code = 1
 		}
@@ -250,7 +250,7 @@ func applyProbedMode(value string) error {
 	if err != nil {
 		return err
 	}
-	currentOutputMode = mode
+	render.SetOutputMode(mode)
 	modePinned = false
 	if PhaseEarly > resolvedPhase {
 		resolvedPhase = PhaseEarly
@@ -325,7 +325,7 @@ func commandArgs(cmd *cobra.Command) []string {
 // writeEmptySuccess prints one success envelope when JSON mode produced no
 // document. An OUT-002 exemption keeps its native output. Text mode is unchanged.
 func writeEmptySuccess(executed *cobra.Command) {
-	if !IsJSONMode() || rendered {
+	if !IsJSONMode() || render.LastResult().Written {
 		return
 	}
 	if _, ok := exemptionReason(executed); ok {

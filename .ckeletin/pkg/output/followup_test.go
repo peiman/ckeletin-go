@@ -12,6 +12,7 @@ import (
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/logger"
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
@@ -64,6 +65,37 @@ func TestAliasFlag_LoggerFollowsResolvedMode(t *testing.T) {
 		logger.Cleanup()
 		assert.Contains(t, buf.String(), "shown-warn")
 	})
+}
+
+func TestExecute_SharedRenderer(t *testing.T) {
+	resetOutputState()
+	t.Cleanup(resetOutputState)
+	SetCommandName("admin boom")
+	require.ErrorIs(t, Rendered(9), render.ErrRendered)
+	require.ErrorIs(t, render.ErrRendered, ErrRendered)
+	var audit []string
+	SetFailureLog(func(err error, command string, code int) {
+		assert.Equal(t, "admin boom", command)
+		assert.Equal(t, 1, code)
+		audit = append(audit, err.Error())
+	})
+	for _, write := range []func(io.Writer, JSONEnvelope) error{render.RenderJSON, RenderJSON} {
+		out, code := runFailing(t, "json", func(cmd *cobra.Command) error {
+			SetCommandFrom(cmd)
+			assert.True(t, render.IsJSONMode())
+			return write(cmd.OutOrStdout(), render.JSONEnvelope{
+				Status: "error", Command: render.CommandName(), Error: &JSONError{Message: "refused"},
+			})
+		})
+		assertOneErrorEnvelope(t, out, "refused", "admin boom")
+		assert.Equal(t, 1, code)
+	}
+	assert.Equal(t, []string{"refused", "refused"}, audit)
+	// No previous outcome may suppress the next command's success envelope.
+	SetCommandName("")
+	out, code := runFailing(t, "json", func(*cobra.Command) error { return nil })
+	require.JSONEq(t, `{"status":"success","command":"boom","data":null,"error":null}`, out)
+	assert.Zero(t, code)
 }
 
 func TestExecute_RenderedStatusAgreesWithExit(t *testing.T) {
@@ -449,14 +481,11 @@ func silenceLoggerNoise() {
 }
 
 func resetOutputState() {
-	currentOutputMode = ""
+	render.SetOutputMode("")
 	modePinned = false
 	resolvedPhase = phaseUnset
-	rendered = false
-	renderedStatus = ""
-	renderedErrorMessage = ""
-	commandNameSet = false
-	currentCommandName = ""
+	render.ResetResult()
+	SetCommandName("")
 	currentCmd = nil
 	modeWroteKey = false
 	modeWroteValue = ""
