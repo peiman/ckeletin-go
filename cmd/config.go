@@ -7,6 +7,7 @@
 package cmd
 
 import (
+	"bytes"
 	"fmt"
 	"path/filepath"
 
@@ -69,11 +70,8 @@ func runConfigValidate(cmd *cobra.Command, args []string) error {
 
 	exitErr := validator.ExitCodeForResult(result)
 
-	// JSON mode: emit exactly one envelope (no human text). Like the `check`
-	// command, return output.ErrRendered on failure so main.go signals a
-	// non-zero exit without emitting a second envelope.
 	if output.IsJSONMode() {
-		if rerr := ui.RenderValidationJSON(cmd.OutOrStdout(), result, exitErr); rerr != nil {
+		if rerr := ui.RenderValidationJSON(output.EnvelopeWriter(cmd), result, exitErr); rerr != nil {
 			return rerr
 		}
 		if exitErr != nil {
@@ -83,8 +81,11 @@ func runConfigValidate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Text mode: human-readable formatting.
-	validator.FormatResult(result, cmd.OutOrStdout())
+	var report bytes.Buffer
+	validator.FormatResult(result, &report)
+	if _, err := report.WriteTo(output.Result(cmd)); err != nil {
+		return fmt.Errorf("write validation report: %w", err)
+	}
 	if exitErr != nil {
 		cmd.SilenceUsage = true
 		return exitErr

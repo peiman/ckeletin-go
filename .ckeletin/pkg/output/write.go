@@ -49,6 +49,12 @@ func Result(cmd *cobra.Command) io.Writer {
 	return &shadowWriter{out: stdOut(cmd), stream: "stdout", command: commandLabel(cmd)}
 }
 
+// EnvelopeWriter shadows a complete JSON write from a presentation renderer.
+// Unlike Result, the JSON stream remains active in machine mode.
+func EnvelopeWriter(cmd *cobra.Command) io.Writer {
+	return &shadowWriter{out: stdOut(cmd), stream: "stdout", command: commandLabel(cmd)}
+}
+
 // Status is the status stream (stderr). It honours SetErr.
 // JSON mode silences it. The console logger is already silent in that mode.
 func Status(cmd *cobra.Command) io.Writer {

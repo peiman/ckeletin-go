@@ -282,7 +282,7 @@ var RootCmd = &cobra.Command{
 		}
 		if err := initConfig(); err != nil {
 			if skipsBrokenConfig(cmd) {
-				log.Debug().Err(err).Msg("skipping configuration for help or completion")
+				log.Debug().Err(err).Msg("skipping configuration for help")
 				return nil
 			}
 			return err
@@ -367,15 +367,9 @@ func SetConfigStatusLevel(level zerolog.Level) {
 }
 
 func skipsBrokenConfig(cmd *cobra.Command) bool {
-	if cmd == nil {
-		return false
-	}
-	switch cmd.Name() {
-	case "help", "completion":
-		return true
-	default:
-		return false
-	}
+	// Generating a completion script is a dispatched command. It needs the
+	// same audit initialization as other generated artifacts.
+	return cmd != nil && cmd.Name() == "help"
 }
 
 // extendedRootFlags is true for the reference binary. An adopting product

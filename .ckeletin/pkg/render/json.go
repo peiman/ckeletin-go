@@ -32,6 +32,8 @@ type JSONEnvelope struct {
 type JSONError struct {
 	Message string  `json:"message"`
 	Code    *string `json:"code"` // error classification; nil → JSON null
+	// Details is a command-specific extension, e.g. a validation report.
+	Details any `json:"details,omitempty"`
 }
 
 // JSONResponder can be implemented by data types passed to RenderSuccess

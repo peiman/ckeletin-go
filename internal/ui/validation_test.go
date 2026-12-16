@@ -74,8 +74,15 @@ func TestRenderValidationJSON_Failure(t *testing.T) {
 	require.NotNil(t, envelope.Error)
 	assert.Equal(t, exitErr.Error(), envelope.Error.Message)
 
-	dataMap, ok := envelope.Data.(map[string]interface{})
-	require.True(t, ok)
+	require.Nil(t, envelope.Data)
+	var failure struct {
+		Error struct {
+			Details map[string]interface{} `json:"details"`
+		} `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &failure))
+	dataMap := failure.Error.Details
+	require.Equal(t, result.ConfigFile, dataMap["config_file"])
 	assert.Equal(t, false, dataMap["valid"])
 	assert.Equal(t, []interface{}{"bad key", "bad value"}, dataMap["errors"])
 	assert.Equal(t, []interface{}{"unknown key: extra"}, dataMap["warnings"])

@@ -40,6 +40,11 @@ Checks performed:
 
 Exit code 0 means valid with no warnings; 1 means errors or warnings.
 
+In JSON mode, a successful report is in `data`. On warnings or validation
+errors, `data` is null and `error.details` holds the report, including
+`config_file`, `valid`, `warnings` and `errors`. A file that cannot be read
+has no report. Use `error.message` for the diagnostic.
+
 ## `docs config` Command
 
 Generate configuration reference documentation from the config registry:
