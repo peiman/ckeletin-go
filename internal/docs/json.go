@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
-	"github.com/rs/zerolog/log"
 )
 
 // Result is the data payload of the JSON envelope emitted by GenerateJSON.
@@ -33,35 +32,31 @@ type Result struct {
 // On error nothing is written to w: the error path in main renders the single
 // error envelope, preserving the one-envelope-per-command contract.
 func (g *Generator) GenerateJSON(w io.Writer) error {
-	var buf bytes.Buffer
-	savedWriter := g.cfg.Writer
-	g.cfg.Writer = &buf
-	defer func() { g.cfg.Writer = savedWriter }()
-	if err := g.Generate(); err != nil {
-		return err
-	}
-
-	result := Result{
-		Format:     strings.ToLower(g.cfg.OutputFormat),
-		OutputFile: g.cfg.OutputFile,
-	}
-	if g.cfg.OutputFile == "" {
+	result := Result{Format: strings.ToLower(g.cfg.OutputFormat), OutputFile: g.cfg.OutputFile}
+	var audit *documentAudit
+	if result.OutputFile != "" {
+		// File delivery is complete after close, even if the receipt later fails.
+		if err := g.Generate(); err != nil {
+			return err
+		}
+	} else {
+		var buf bytes.Buffer
+		audit = newDocumentAudit()
+		if err := g.generate(&buf, audit); err != nil {
+			return err
+		}
 		result.Content = buf.String()
 	}
 
-	// Shadow log (CKSPEC-OUT-004): record the rendered operation in the audit
-	// stream. The artifact itself is reproducible from the registry, so the
-	// audit entry records what was generated and where, not the full text.
-	log.Debug().
-		Str("component", "docs").
-		Str("format", result.Format).
-		Str("output_file", result.OutputFile).
-		Int("content_bytes", len(result.Content)).
-		Msg("Documentation generated in JSON output mode")
-
-	return render.RenderJSON(w, render.JSONEnvelope{
+	if err := render.RenderJSON(w, render.JSONEnvelope{
 		Status:  "success",
 		Command: render.CommandName(),
 		Data:    result,
-	})
+	}); err != nil {
+		return err
+	}
+	if audit != nil {
+		audit.delivered(g.cfg)
+	}
+	return nil
 }
