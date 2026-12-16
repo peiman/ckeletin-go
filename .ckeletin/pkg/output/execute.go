@@ -155,6 +155,11 @@ func renderFailure(executed, root *cobra.Command, err error) int {
 		if !StatusAgrees("error", code) {
 			code = 1
 		}
+		// ErrRendered signals a completed write. The delivered message is
+		// the failure to audit, while Rendered still supplies the exit code.
+		if errors.Is(err, ErrRendered) && result.ErrorMessage != "" {
+			err = errors.New(result.ErrorMessage)
+		}
 		noteFailure(executed, err, code)
 		return code
 	}

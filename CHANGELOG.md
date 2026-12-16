@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Audit the full `config validate` report after delivery. In JSON, read warning and failure reports from `error.details`. The `data` field is now null on failure. Successful reports stay in `data`.
+
 - Record the shell, destination, byte count and SHA-256 digest after a completion script is written. If audit startup fails, the command returns an error before writing the script.
 
 - Audit generated documentation after delivery with its destination, size and SHA-256 digest. Failed writes no longer claim delivery.

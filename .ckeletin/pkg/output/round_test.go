@@ -183,6 +183,25 @@ func TestRenderedErrorReturnNil_IsAudited(t *testing.T) {
 	assert.Equal(t, 1, code)
 }
 
+func TestRenderedFailureAuditsDeliveredMessage(t *testing.T) {
+	resetRound(t)
+	SetOutputMode("json")
+	var failures []string
+	SetFailureLog(func(err error, _ string, code int) {
+		assert.Equal(t, 42, code)
+		failures = append(failures, err.Error())
+	})
+	root := &cobra.Command{Use: "dapp", RunE: func(cmd *cobra.Command, _ []string) error {
+		require.NoError(t, RenderJSON(cmd.OutOrStdout(), JSONEnvelope{
+			Status: "error", Command: "dapp", Error: &JSONError{Message: "validation failed"},
+		}))
+		return Rendered(42)
+	}}
+	root.SetOut(&bytes.Buffer{})
+	assert.Equal(t, 42, Execute(root))
+	assert.Equal(t, []string{"validation failed"}, failures)
+}
+
 func TestRenderedCode_IsAudited(t *testing.T) {
 	resetRound(t)
 	SetOutputMode("json")

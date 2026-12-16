@@ -29,12 +29,6 @@ type validationData struct {
 // signal (render.ErrRendered). A non-nil return means the envelope could not
 // be written, not that validation failed.
 func RenderValidationJSON(out io.Writer, result *validator.Result, exitErr error) error {
-	status := "success"
-	var jsonErr *render.JSONError
-	if exitErr != nil {
-		status = "error"
-		jsonErr = &render.JSONError{Message: exitErr.Error()}
-	}
 	data := validationData{
 		Valid:      result.Valid,
 		ConfigFile: result.ConfigFile,
@@ -47,12 +41,13 @@ func RenderValidationJSON(out io.Writer, result *validator.Result, exitErr error
 	if data.Warnings == nil {
 		data.Warnings = []string{}
 	}
-	if err := render.RenderJSON(out, render.JSONEnvelope{
-		Status:  status,
-		Command: render.CommandName(),
-		Data:    data,
-		Error:   jsonErr,
-	}); err != nil {
+	envelope := render.JSONEnvelope{Command: render.CommandName(), Status: "success", Data: data}
+	if exitErr != nil {
+		envelope.Status = "error"
+		envelope.Data = nil
+		envelope.Error = &render.JSONError{Message: exitErr.Error(), Details: data}
+	}
+	if err := render.RenderJSON(out, envelope); err != nil {
 		return fmt.Errorf("failed to write JSON output: %w", err)
 	}
 	return nil

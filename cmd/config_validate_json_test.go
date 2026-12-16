@@ -60,6 +60,8 @@ func TestConfigValidateJSON_WarningsEmitSingleEnvelope(t *testing.T) {
 	assert.Equal(t, "config validate", envelope.Command)
 	assert.Equal(t, "error", envelope.Status, "warnings map to a non-zero result")
 	require.NotNil(t, envelope.Error)
+	require.Nil(t, envelope.Data)
+	assert.Contains(t, out, "unknown_key_xyz")
 
 	// The envelope is written, but the command still signals a non-zero exit
 	// (parity with text mode, which exits 1) via the ErrRendered sentinel.
