@@ -87,6 +87,7 @@ func installFailureLog() {
 	SetFailureLog(func(err error, command string, code int) {
 		log.Debug().
 			Err(err).
+			Interface("error_code", errorClass(err)).
 			Str("command", command).
 			Int("exit_code", code).
 			Msg("command failed")

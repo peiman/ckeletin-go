@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -299,4 +300,49 @@ func stringsCount(text, part string) int {
 		}
 	}
 	return n
+}
+
+func TestFailureAuditWaitsForDelivery(t *testing.T) {
+	for _, mode := range []string{"json", "text"} {
+		t.Run(mode, func(t *testing.T) {
+			resetRound(t)
+			SetOutputMode(mode)
+			root := &cobra.Command{Use: "demo", RunE: func(*cobra.Command, []string) error { return errors.New("bad ID") }}
+			root.SetArgs([]string{})
+			var buf bytes.Buffer
+			root.SetOut(&buf)
+			root.SetErr(&buf)
+			calls := 0
+			SetFailureLog(func(_ error, _ string, _ int) {
+				calls++
+				assert.Contains(t, buf.String(), "bad ID")
+			})
+			t.Cleanup(func() { SetFailureLog(nil) })
+			assert.Equal(t, 1, Execute(root))
+			assert.Equal(t, 1, calls)
+			root.SetOut(failWrite{})
+			root.SetErr(failWrite{})
+			SetOutputMode(mode)
+			assert.Equal(t, 1, Execute(root))
+			assert.Equal(t, 1, calls)
+		})
+	}
+}
+
+func TestCompletedJSONReachesAudit(t *testing.T) {
+	resetRound(t)
+	path := filepath.Join(t.TempDir(), "app.log")
+	viper.Set(config.KeyAppLogFileEnabled, true)
+	viper.Set(config.KeyAppLogFilePath, path)
+	viper.Set(config.KeyAppLogFileLevel, "debug")
+	root := &cobra.Command{Use: "demo", RunE: func(cmd *cobra.Command, _ []string) error {
+		return RenderJSON(cmd.OutOrStdout(), JSONEnvelope{Status: "success", Command: "catalog", Data: "check-payload"})
+	}}
+	Setup(root, WithEnvPrefix("APP"))
+	root.SetArgs([]string{"--output", "json"})
+	root.SetOut(&bytes.Buffer{})
+	assert.Equal(t, 0, Execute(root))
+	body, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "check-payload")
 }

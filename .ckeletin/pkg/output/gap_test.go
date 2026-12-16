@@ -57,6 +57,7 @@ func TestJSONMode_RecordsStatusAndResult(t *testing.T) {
 	assert.Empty(t, out.String())
 	assert.Empty(t, errBuf.String())
 	assert.Contains(t, audit.String(), "quality warning")
+	assert.Contains(t, audit.String(), `"suppressed":true`)
 	assert.Contains(t, audit.String(), "plan text")
 	assert.Contains(t, audit.String(), `"stream":"stderr"`)
 	assert.Contains(t, audit.String(), `"stream":"stdout"`)

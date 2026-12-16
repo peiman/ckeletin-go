@@ -166,7 +166,6 @@ func renderFailure(executed, root *cobra.Command, err error) int {
 		return code
 	}
 
-	noteFailure(executed, err, code)
 	name := commandLabel(executed)
 
 	if IsJSONMode() {
@@ -179,10 +178,17 @@ func renderFailure(executed, root *cobra.Command, err error) int {
 		if name == "" {
 			env = env.WithUnresolvedCommand()
 		}
-		_ = RenderJSON(writerOr(executed, root, true), env)
+		if writeErr := RenderJSON(writerOr(executed, root, true), env); writeErr != nil {
+			return code
+		}
 	} else {
-		fmt.Fprintf(writerOr(executed, root, false), "Error: %v\n", err)
+		line := fmt.Sprintf("Error: %v\n", err)
+		n, writeErr := io.WriteString(writerOr(executed, root, false), line)
+		if writeErr != nil || n != len(line) {
+			return code
+		}
 	}
+	noteFailure(executed, err, code)
 	return code
 }
 

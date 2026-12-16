@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/logger"
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/render"
 	"github.com/spf13/cobra"
 )
@@ -181,7 +182,14 @@ func CommandName() string { return render.CommandName() }
 func ResolveJSONData(data interface{}) interface{} { return render.ResolveJSONData(data) }
 
 // RenderJSON writes through the same renderer as presentation code.
-func RenderJSON(out io.Writer, envelope JSONEnvelope) error { return render.RenderJSON(out, envelope) }
+func RenderJSON(out io.Writer, envelope JSONEnvelope) error {
+	// Commands using the Cobra adapter directly (e.g. catalog) have no UI
+	// renderer to shadow the result. Execute owns the failure record.
+	if envelope.Status == "success" && logger.AuditOpen() {
+		out = &shadowWriter{out: out, stream: "stdout", command: envelope.Command}
+	}
+	return render.RenderJSON(out, envelope)
+}
 
 // ExemptFromEnvelope annotates cmd so a successful JSON run prints the
 // command's own output and does not add an envelope. reason is listed by

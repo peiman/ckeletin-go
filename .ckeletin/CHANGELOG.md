@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- The audit log records failures after delivery, includes JSON results from the command adapter and preserves long output in ordered chunks. Suppressed text in JSON mode no longer appears as delivered.
+
 - Task builds report an unknown version when Git metadata is unavailable. The build timestamp remains available.
 
 ### Changed

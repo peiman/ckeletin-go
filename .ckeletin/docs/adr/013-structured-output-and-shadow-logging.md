@@ -147,7 +147,7 @@ The failure is logged at debug when `Setup` has installed the hook, so the audit
 
 `Result(cmd)` writes stdout. `Status(cmd)` writes stderr. Both honour `SetOut` and `SetErr`. `Resultf`, `Statusf`, and `Success` are the helpers. `Progressf` writes a status line and strips ANSI control codes when stderr is not a terminal.
 
-Every successful write is shadow-logged to the audit file afterwards, at debug, with `command` and `stream` (`stdout` or `stderr`). A write longer than 4096 bytes keeps that many bytes in the record, plus `truncated` and `output_bytes`. A failed write is not logged. The console writer drops that audit message, so `--log-level debug` does not print the user's line a second time.
+Every successful write is shadow-logged to the audit file afterwards, at debug, with `command` and `stream` (`stdout` or `stderr`). Long writes use ordered records of at most 4096 payload bytes. Each carries its byte `offset`, total `output_bytes` and a `truncated` flag indicating whether another part follows. Suppressed text in JSON mode is retained with `suppressed: true`. A failed write is not logged. The console writer drops that audit message, so `--log-level debug` does not print the user's line a second time.
 
 `Ask(cmd, question, instead)` writes the question on the status stream and reads one line from standard input. The line must end with a newline. End of input without one returns `ErrNoAnswer` (`no answer`), which the caller treats as a refusal. JSON mode, or a status stream or standard input that is not a terminal, returns an error that says `pass ` followed by `instead`. The answer is not recorded.
 
