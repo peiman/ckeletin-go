@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Adopt spec 0.17.0. Cobra handles help, the version flag and usage errors before logging starts. The documentation check now compares delivered bytes with the audit record.
+
 - Presentation code now writes JSON through the standard-library renderer. Commands and existing consumers can keep using the output API.
 - The spec 0.16.0 report identifies declarations and the spec digest. Check results and human review have separate evidence. A reviewer may approve the changelog unchanged.
 

@@ -13,8 +13,8 @@
 # Simple commands with no special characters may stay as plain double-quoted
 # one-liners (e.g. "task validate:layering").
 
-spec_version: "0.16.0"
-spec_sha256: "d1defcd690f3265ac6a600e5582a99fd45e9a337160cbae99e0054e6047a6b9a"
+spec_version: "0.17.0"
+spec_sha256: "95149a5d49ab25fbf0499254c7c070bf703fd5ec1819750b29f596781ff73134"
 
 requirements:
   # ═══════════════════════════════════════════════════════════════
@@ -511,35 +511,24 @@ requirements:
     status: declared
     enforcement_level: script
     evidence: >
-      The audit stream is on by default. app.log.file_enabled defaults to
-      true, and an explicit false opts out. A fresh command creates
-      ./logs/<app>.log (directory 0700, file 0600). An unwritable log
-      directory fails the command with one JSON error envelope, a non-zero
-      exit, and no panic (TestRun_DefaultAuditFile,
-      TestRun_DefaultAuditUnwritable). RenderSuccess and RenderError in
-      internal/ui/renderer.go log.Debug()
-      raw data to the audit log file while rendering formatted text to
-      stdout; debug level reaches the file logger without polluting the
-      console. Commands that stream generated artifacts shadow-log the
-      operation's metadata rather than the full artifact: docs config
-      records format, output file and content size
-      (internal/docs/json.go, cmd/docs.go), and completion's shell
-      scripts are cobra-generated artifacts. This metadata-not-artifact
-      narrowing for generated artifacts is a documented project
-      interpretation of OUT-004 (verbatim multi-KB artifacts would bloat
-      the audit stream without adding evidence) — flagged upstream as
-      spec feedback. Verified by unit tests.
+      Cobra exits on built-in help, the version flag and usage errors
+      before the logger starts. The generated consumer suite checks that
+      those exits leave the audit log untouched, even with a blocked
+      destination. Commands start file logging by default. Rendering
+      records delivered data, and docs config records the destination,
+      format, byte count and SHA-256 digest after successful delivery.
     checks:
       - |-
         grep -qE 'log\.Debug' internal/ui/renderer.go
       - |-
-        grep -qE 'log\.Debug' internal/docs/json.go
+        go test -count=1 -run '^TestDocumentAudit$' ./internal/docs
       - |-
         grep -A3 '"app.log.file_enabled"' .ckeletin/pkg/config/core_options.go | grep -q 'DefaultValue: true'
-    violation_tests: []
+    violation_tests:
+      - internal/docs/audit_test.go::TestDocumentAudit
     violation_evidence: >
-      Removing the shadow log.Debug from the renderer or from the docs
-      JSON path fails the grep checks.
+      TestDocumentAudit compares file and inline bytes with delivery
+      records and rejects a delivery claim after a failed JSON write.
 
   CKSPEC-OUT-005:
     title: "Output isolation from business logic"
