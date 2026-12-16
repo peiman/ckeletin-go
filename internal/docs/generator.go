@@ -53,7 +53,15 @@ func (g *Generator) SetAppInfo(info AppInfo) {
 
 // Generate produces documentation in the configured format
 func (g *Generator) Generate() error {
-	writer := g.cfg.Writer
+	audit := newDocumentAudit()
+	if err := g.generate(g.cfg.Writer, audit); err != nil {
+		return err
+	}
+	audit.delivered(g.cfg)
+	return nil
+}
+
+func (g *Generator) generate(writer io.Writer, audit *documentAudit) error {
 	var file io.WriteCloser
 
 	// If output file is specified, create it
@@ -75,7 +83,7 @@ func (g *Generator) Generate() error {
 		log.Debug().Str("component", "docs").Str("file", g.cfg.OutputFile).Msg("Writing documentation to file")
 	}
 
-	// Generate documentation
+	writer = io.MultiWriter(writer, audit)
 	var err error
 	switch strings.ToLower(g.cfg.OutputFormat) {
 	case FormatMarkdown:
