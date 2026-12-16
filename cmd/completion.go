@@ -5,9 +5,13 @@
 package cmd
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"fmt"
+	"io"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
+	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
 )
 
@@ -24,20 +28,39 @@ var completionCmd = &cobra.Command{
 		if len(args) > 0 {
 			shell = args[0]
 		}
-		out := cmd.OutOrStdout()
-		switch shell {
-		case "bash":
-			return cmd.Root().GenBashCompletion(out)
-		case "zsh":
-			return cmd.Root().GenZshCompletion(out)
-		case "fish":
-			return cmd.Root().GenFishCompletion(out, true)
-		case "powershell":
-			return cmd.Root().GenPowerShellCompletionWithDesc(out)
-		default:
-			return fmt.Errorf("unsupported shell %q (want bash, zsh, fish, or powershell)", shell)
+		var script bytes.Buffer
+		if err := generateCompletion(cmd.Root(), shell, &script); err != nil {
+			return err
 		}
+		digest := sha256.Sum256(script.Bytes())
+		n, err := script.WriteTo(cmd.OutOrStdout())
+		if err != nil {
+			return fmt.Errorf("write completion script: %w", err)
+		}
+		log.Debug().
+			Str("command", output.CommandID(cmd)).
+			Str("format", shell).
+			Str("destination", "stdout").
+			Int64("content_bytes", n).
+			Hex("sha256", digest[:]).
+			Msg("Completion delivered")
+		return nil
 	},
+}
+
+func generateCompletion(root *cobra.Command, shell string, out io.Writer) error {
+	switch shell {
+	case "bash":
+		return root.GenBashCompletion(out)
+	case "zsh":
+		return root.GenZshCompletion(out)
+	case "fish":
+		return root.GenFishCompletion(out, true)
+	case "powershell":
+		return root.GenPowerShellCompletionWithDesc(out)
+	default:
+		return fmt.Errorf("unsupported shell %q (want bash, zsh, fish, or powershell)", shell)
+	}
 }
 
 // completionLong renders the completion help text for the given binary name.

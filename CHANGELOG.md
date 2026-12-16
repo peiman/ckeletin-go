@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Record the shell, destination, byte count and SHA-256 digest after a completion script is written. If audit startup fails, the command returns an error before writing the script.
+
 - Audit generated documentation after delivery with its destination, size and SHA-256 digest. Failed writes no longer claim delivery.
 - Validate all release dates and comparison links. Correct the date of v0.6.0 to match its publication.
 - Exercise the project coverage floor with 849 and 850 covered statements out of 1,000.

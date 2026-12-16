@@ -76,7 +76,7 @@ func TestAdoption_ReferenceRootExtensionPoints(t *testing.T) {
 
 	t.Run("status and help detection", func(t *testing.T) {
 		assert.False(t, skipsBrokenConfig(nil))
-		assert.True(t, skipsBrokenConfig(&cobra.Command{Use: "completion"}))
+		assert.False(t, skipsBrokenConfig(&cobra.Command{Use: "completion"}))
 		assert.False(t, skipsBrokenConfig(&cobra.Command{Use: "ping"}))
 		savedStatus, savedFile := configFileStatus, configFileUsed
 		t.Cleanup(func() {
