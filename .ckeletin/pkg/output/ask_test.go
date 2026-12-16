@@ -144,9 +144,10 @@ func TestShadowLog_BoundsALongWrite(t *testing.T) {
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 
-	body := strings.Repeat("x", maxAuditOutputBytes+50)
+	body := strings.Repeat("x", maxAuditOutputBytes-1) + "☃end"
 	require.NoError(t, Resultf(cmd, "%s", body))
 	assert.Equal(t, body, out.String())
 	assert.Contains(t, audit.String(), `"truncated":true`)
+	assert.Contains(t, audit.String(), "☃end")
 	assert.NotContains(t, audit.String(), strings.Repeat("x", maxAuditOutputBytes+1))
 }

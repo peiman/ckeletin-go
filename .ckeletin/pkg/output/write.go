@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"bufio"
 
@@ -43,7 +44,7 @@ var ansiCSI = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 // only stdout document, so a text result must not land beside it.
 func Result(cmd *cobra.Command) io.Writer {
 	if IsJSONMode() {
-		return &shadowWriter{out: io.Discard, stream: "stdout", command: commandLabel(cmd)}
+		return &shadowWriter{out: io.Discard, stream: "stdout", command: commandLabel(cmd), suppressed: true}
 	}
 	return &shadowWriter{out: stdOut(cmd), stream: "stdout", command: commandLabel(cmd)}
 }
@@ -52,7 +53,7 @@ func Result(cmd *cobra.Command) io.Writer {
 // JSON mode silences it. The console logger is already silent in that mode.
 func Status(cmd *cobra.Command) io.Writer {
 	if IsJSONMode() {
-		return &shadowWriter{out: io.Discard, stream: "stderr", command: commandLabel(cmd)}
+		return &shadowWriter{out: io.Discard, stream: "stderr", command: commandLabel(cmd), suppressed: true}
 	}
 	return &shadowWriter{out: stdErr(cmd), stream: "stderr", command: commandLabel(cmd)}
 }
@@ -167,15 +168,14 @@ func stripANSI(s string) string {
 	return ansiCSI.ReplaceAllString(s, "")
 }
 
-// maxAuditOutputBytes is the most of one write the audit record keeps.
-// A longer write, such as a banner, stays on the user's stream. The record
-// keeps the start and the real size.
+// Bound each event without losing the tail of an interactive result.
 const maxAuditOutputBytes = 4096
 
 type shadowWriter struct {
-	out     io.Writer
-	stream  string
-	command string
+	suppressed bool
+	out        io.Writer
+	stream     string
+	command    string
 }
 
 func (w *shadowWriter) Write(p []byte) (int, error) {
@@ -189,14 +189,23 @@ func (w *shadowWriter) Write(p []byte) (int, error) {
 	// Debug stays at the default file level, so the audit file keeps the
 	// line. The console writer drops this message, including when
 	// --log-level debug would otherwise echo it beside the user's text.
-	recorded := p
-	event := log.Debug().
-		Str("command", w.command).
-		Str("stream", w.stream)
-	if len(p) > maxAuditOutputBytes {
-		recorded = p[:maxAuditOutputBytes]
-		event = event.Bool("truncated", true).Int("output_bytes", len(p))
+	for offset := 0; offset < len(p); {
+		end := min(offset+maxAuditOutputBytes, len(p))
+		for end < len(p) && end > offset && !utf8.RuneStart(p[end]) {
+			end--
+		}
+		if end == offset {
+			end = offset + maxAuditOutputBytes
+		}
+		event := log.Debug().Str("command", w.command).Str("stream", w.stream)
+		if w.suppressed {
+			event = event.Bool("suppressed", true)
+		}
+		if len(p) > maxAuditOutputBytes {
+			event = event.Bool("truncated", end < len(p)).Int("output_bytes", len(p)).Int("offset", offset)
+		}
+		event.Str("output", string(p[offset:end])).Msg(logger.UserOutputMessage)
+		offset = end
 	}
-	event.Str("output", string(recorded)).Msg(logger.UserOutputMessage)
 	return n, nil
 }
