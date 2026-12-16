@@ -11,7 +11,7 @@ vars:
 
   # Computed vars
   VERSION:
-    sh: git describe --tags --always --dirty 2>/dev/null || echo "dev"
+    sh: git describe --tags --always --dirty 2>/dev/null || echo "unknown"
   COMMIT:
     sh: git rev-parse HEAD 2>/dev/null || echo "unknown"
   DATE:

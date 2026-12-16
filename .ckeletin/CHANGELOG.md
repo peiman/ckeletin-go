@@ -7,6 +7,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+### Fixed
+
+- Task builds report an unknown version when Git metadata is unavailable. The build timestamp remains available.
+
 ### Changed
 
 - `pkg/render` now owns JSON envelopes and completed writes. `pkg/output` keeps its existing API and handles Cobra integration. Updating a recognized lint configuration adds the renderer without rewriting application imports.
