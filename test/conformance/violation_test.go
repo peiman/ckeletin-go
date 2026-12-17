@@ -259,6 +259,35 @@ func ckspecViolation() {}
 		"validate-package-organization.sh should fail when Go file is in root\nOutput: %s", output)
 }
 
+func TestViolation_ARCH007_PackageBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		path, source string
+		valid        bool
+	}{
+		{"pkgextra/loose.go", "package loose", false},
+		{"pkg/client/client.go", "package client\nimport ( _ `example.org/app/internal/ping` )", false},
+		{"pkg/client/doc.go", "package client\n// example: \"example.org/app/internal/ping\"", true},
+		{"pkg/with spaces/client.go", "package client", true},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, tc.path)
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+			require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main"), 0644))
+			require.NoError(t, os.WriteFile(path, []byte(tc.source), 0644))
+			cmd := exec.Command("bash", scriptPath(t, "validate-package-organization.sh"))
+			cmd.Dir = root
+			output, err := cmd.CombinedOutput()
+			if tc.valid {
+				require.NoError(t, err, "%s", output)
+			} else {
+				require.Error(t, err)
+				assert.Contains(t, string(output), tc.path)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // CKSPEC-OUT-005: Output isolation from business logic
 // Enforcement: validate-output-patterns.sh (script level)

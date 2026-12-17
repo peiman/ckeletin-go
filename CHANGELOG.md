@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Check exact Go directory names and parse public imports. The package check catches raw-string imports and ignores comments.
+
 - Restrict business packages to infrastructure and the Go standard library. The layering check now rejects direct imports of logging, configuration and terminal libraries.
 
 - Audit the full `config validate` report after delivery. In JSON, read warning and failure reports from `error.details`. The `data` field is now null on failure. Successful reports stay in `data`.
