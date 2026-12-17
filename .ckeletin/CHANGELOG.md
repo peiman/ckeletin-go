@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Check exact Go directory names and parse public imports. The package check catches raw-string imports and ignores comments.
+
 - Record the delivered error message when a command returns `ErrRendered`. Presentation renderers can use `output.EnvelopeWriter` to audit JSON writes and attach command-specific details to a structured error.
 
 - The audit log records failures after delivery, includes JSON results from the command adapter and preserves long output in ordered chunks. Suppressed text in JSON mode no longer appears as delivered.
