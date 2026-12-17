@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Updates, dry runs and compatibility checks now follow the upstream default branch even when an older `main` branch still exists.
+
 - Count all statements in the Go project coverage profile, including demo packages and terminal display code. `MIN_COVERAGE` can raise the 85% floor. Lower or invalid values now stop the check.
 
 - Check exact Go directory names and parse public imports. The package check catches raw-string imports and ignores comments.

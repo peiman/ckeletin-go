@@ -192,22 +192,14 @@ tasks:
         rm -f "$DISCARD_RESULT"
         trap - EXIT
 
-        # Determine update target: pinned version or latest main
+        # Determine update target: pinned ref or upstream default branch
         UPDATE_REF="{{.CLI_ARGS}}"
         if [ -z "$UPDATE_REF" ]; then
           UPDATE_REF="{{.version}}"
         fi
-        if [ -z "$UPDATE_REF" ]; then
-          UPDATE_TARGET="main"
-          echo "   Fetching latest framework..."
-          git fetch ckeletin-upstream main
-          CHECKOUT_REF="ckeletin-upstream/main"
-        else
-          UPDATE_TARGET="$UPDATE_REF"
-          echo "   Fetching framework version $UPDATE_REF..."
-          git fetch ckeletin-upstream "$UPDATE_REF"
-          CHECKOUT_REF="FETCH_HEAD"
-        fi
+        UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
+        git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
+        CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
 
         # Module files and the architecture config can be changed by this update.
         # Refuse local edits before replacing anything, even with discard_local=1.
@@ -361,15 +353,9 @@ tasks:
         if [ -z "$UPDATE_REF" ]; then
           UPDATE_REF="{{.version}}"
         fi
-        if [ -z "$UPDATE_REF" ]; then
-          git fetch ckeletin-upstream main
-          CHECKOUT_REF="ckeletin-upstream/main"
-          UPDATE_TARGET="latest (main)"
-        else
-          git fetch ckeletin-upstream "$UPDATE_REF"
-          CHECKOUT_REF="FETCH_HEAD"
-          UPDATE_TARGET="$UPDATE_REF"
-        fi
+        UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
+        git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
+        CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
 
         # Show what would change
         echo "📋 Preview of framework update ($UPDATE_TARGET):"
@@ -411,15 +397,9 @@ tasks:
         if [ -z "$UPDATE_REF" ]; then
           UPDATE_REF="{{.version}}"
         fi
-        if [ -z "$UPDATE_REF" ]; then
-          git fetch ckeletin-upstream main
-          CHECKOUT_REF="ckeletin-upstream/main"
-          UPDATE_TARGET="latest (main)"
-        else
-          git fetch ckeletin-upstream "$UPDATE_REF"
-          CHECKOUT_REF="FETCH_HEAD"
-          UPDATE_TARGET="$UPDATE_REF"
-        fi
+        UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
+        git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
+        CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
 
         # Check if there are changes
         DIFF_STAT=$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)

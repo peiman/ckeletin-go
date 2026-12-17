@@ -157,8 +157,8 @@ if ! git remote get-url ckeletin-upstream >/dev/null 2>&1; then
 	exit 1
 fi
 
-if ! git fetch ckeletin-upstream main; then
-	echo "framework-local-diff: failed to fetch ckeletin-upstream main" >&2
+if ! git fetch ckeletin-upstream HEAD; then
+	echo "framework-local-diff: failed to fetch the upstream default branch" >&2
 	exit 1
 fi
 
@@ -167,7 +167,7 @@ fi
 # Later development commits can carry that same VERSION until release.
 # Git Bash can convert remote/branch:path to a Windows path list.
 # Resolve the ref first so every git show uses a commit ID.
-upstream=$(git rev-parse --verify refs/remotes/ckeletin-upstream/main) || stop_for unknown_version
+upstream=$(git rev-parse --verify FETCH_HEAD) || stop_for unknown_version
 tip_version=$(git show "$upstream:.ckeletin/VERSION" 2>/dev/null | tr -d '[:space:]') || stop_for unknown_version
 if [ -z "$tip_version" ]; then
 	echo "Upstream .ckeletin/VERSION is empty."
@@ -190,7 +190,7 @@ EOF
 fi
 
 if [ -z "$match" ]; then
-	echo "No commit on ckeletin-upstream/main has .ckeletin/VERSION ${from_version}."
+	echo "No commit on the upstream default branch has .ckeletin/VERSION ${from_version}."
 	stop_for unknown_version
 fi
 

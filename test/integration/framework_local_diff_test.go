@@ -298,7 +298,7 @@ func TestFrameworkLocalDiff_DiscardExtraFile(t *testing.T) {
 	// checkout alone keeps files that exist only locally. The update removes
 	// the tree first, which is what drops the extra file.
 	nudgeRunGit(t, downstream, "rm", "-r", "--quiet", "--", ".ckeletin")
-	nudgeRunGit(t, downstream, "checkout", "ckeletin-upstream/main", "--", ".ckeletin/")
+	nudgeRunGit(t, downstream, "checkout", "FETCH_HEAD", "--", ".ckeletin/")
 	_, statErr := os.Stat(extra)
 	assert.True(t, os.IsNotExist(statErr), "discard continues into a replacement that drops the extra file")
 }
@@ -349,7 +349,7 @@ func TestFrameworkLocalDiff_NameRewritesDoNotStop(t *testing.T) {
 
 	// Upstream moved. The guard compared the recorded version, not the tip,
 	// so the incoming update is not reported as a local difference.
-	cmd := gitCmd(downstream, "diff", "--quiet", "HEAD", "ckeletin-upstream/main", "--", ".ckeletin/VERSION")
+	cmd := gitCmd(downstream, "diff", "--quiet", "HEAD", "FETCH_HEAD", "--", ".ckeletin/VERSION")
 	diffOut, diffErr := cmd.CombinedOutput()
 	require.Error(t, diffErr, "upstream VERSION should differ from the derived tree.\n%s", diffOut)
 }
@@ -501,6 +501,20 @@ func TestFrameworkLocalDiff_CompatibilityKeepsProject(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "staged\n", string(staged))
 	}
+}
+
+func TestFrameworkLocalDiff_UpdateFollowsUpstreamHead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	nudgeRunGit(t, upstream, "switch", "-c", "stable")
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	cmd := exec.Command("task", "--silent", "ckeletin:update", "commit=false")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Equal(t, "0.3.0", localDiffResult(t, string(out))["to"])
 }
 
 func TestFrameworkLocalDiff_UpdatePreservesApplication(t *testing.T) {
