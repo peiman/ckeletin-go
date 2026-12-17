@@ -195,14 +195,13 @@ rules:
           import "go.uber.org/mock/gomock"
       - pattern: |
           import "github.com/stretchr/testify/mock"
-    paths:
-      include:
-        - cmd/
-        - internal/
-        - pkg/
+      - pattern: |
+          import "github.com/vektra/mockery"
+      - pattern: |
+          import "github.com/vektra/mockery/..."
     message: >
       ADR-003: Prefer dependency injection over mock frameworks. Use interfaces
-      and test doubles instead of gomock or testify/mock.
+      and test doubles instead of gomock, mockery or testify/mock.
     languages: [go]
     severity: INFO
     metadata:
