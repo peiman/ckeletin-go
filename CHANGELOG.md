@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The architecture test now creates its own temporary package and checks the exact linter diagnostic. It leaves existing packages alone. The layer report classifies `internal/progress` as infrastructure, following ADR-009.
+
 - Check the startup code in `main.go`. The entry test catches configuration reads, extra work and changes to the command exit status even in a short file.
 
 - Check exact Go directory names and parse public imports. The package check catches raw-string imports and ignores comments.
