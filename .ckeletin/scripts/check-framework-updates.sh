@@ -119,6 +119,9 @@ if ! git remote get-url ckeletin-upstream > /dev/null 2>&1; then
     exit 0
 fi
 
+# Keep the advertised default branch for throttled notices without
+# overwriting FETCH_HEAD or relying on a possibly stale main branch.
+notice_ref=refs/ckeletin/notice
 should_fetch=1
 if [ "$mode" = "notice" ]; then
     CACHE_DIR=".ckeletin/cache"
@@ -151,14 +154,14 @@ if [ "$should_fetch" -eq 1 ]; then
         TIMEOUT="timeout 5"
     fi
     # shellcheck disable=SC2086
-    if $TIMEOUT git fetch ckeletin-upstream main --quiet > /dev/null 2>&1; then
+    if $TIMEOUT git fetch --quiet --no-tags --no-write-fetch-head ckeletin-upstream "+HEAD:$notice_ref" > /dev/null 2>&1; then
         fetched=1
     fi
     if [ "$mode" = "notice" ]; then
         mkdir -p "$CACHE_DIR" 2> /dev/null || true
         echo "${NOW:-0}" > "$STAMP" 2> /dev/null || true
     fi
-elif git rev-parse --verify --quiet ckeletin-upstream/main > /dev/null 2>&1; then
+elif git rev-parse --verify --quiet "$notice_ref" > /dev/null 2>&1; then
     fetched=1
 fi
 
@@ -176,7 +179,7 @@ fi
 # plus the slash becomes a Windows path list, git show never reads the
 # version file, and the notice stays silent. A commit id has no slash
 # before the colon. framework-local-diff.sh already uses that form.
-rev=$(git rev-parse --verify --quiet refs/remotes/ckeletin-upstream/main 2> /dev/null || true)
+rev=$(git rev-parse --verify --quiet "$notice_ref" 2> /dev/null || true)
 REMOTE=""
 if [ -n "$rev" ]; then
     REMOTE=$(git show "${rev}:.ckeletin/VERSION" 2> /dev/null | tr -d '[:space:]' || true)

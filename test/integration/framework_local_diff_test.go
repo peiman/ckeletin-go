@@ -210,6 +210,27 @@ func assertStopped(t *testing.T, got map[string]any, reason, from string) {
 	assert.Nil(t, got["to"])
 	assert.Equal(t, false, got["committed"])
 	assert.Equal(t, false, got["discarded"])
+	assert.Equal(t, false, got["kept"])
+}
+
+func TestFrameworkLocalDiff_StoppedUpdateReportsVersion(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	_, dir := setupFrameworkFixture(t, true)
+	for _, reason := range []string{"unknown_ref", "local_project_changes"} {
+		args := []string{"--silent", "ckeletin:update"}
+		if reason == "unknown_ref" {
+			args = append(args, "version=missing-ref")
+		} else {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "go.sum"), []byte("local\n"), 0o644))
+		}
+		cmd := exec.Command("task", args...)
+		cmd.Dir, cmd.Env = dir, localDiffEnv()
+		out, err := cmd.CombinedOutput()
+		require.Error(t, err, string(out))
+		assertStopped(t, localDiffResult(t, string(out)), reason, "0.2.0")
+	}
 }
 
 func TestFrameworkLocalDiff_UncommittedStops(t *testing.T) {

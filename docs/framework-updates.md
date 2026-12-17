@@ -21,7 +21,7 @@ This means you get framework improvements (better validation, new scripts, updat
 | `task ckeletin:update version=v0.12.0` | Apply the framework pinned by that git tag | Yes (creates a commit) |
 | `task ckeletin:version` | Show current framework version (`.ckeletin/VERSION`) | No |
 
-`task check` compares framework versions, not how many commits touch `.ckeletin/`. The notice does not fail the build, does not run in CI, and stays quiet when you set `CKELETIN_SKIP_UPDATE_CHECK=1`, when you are offline, or when no `ckeletin-upstream` remote exists. A local version ahead of upstream is not an update. The version you see is `.ckeletin/VERSION`. `version=` is a git tag that pins a commit; it is not a second version number. `task ckeletin:update` prints `CKELETIN_UPDATE_RESULT` with `from`, `to`, `committed`, and `discarded`.
+`task check` compares framework versions, not how many commits touch `.ckeletin/`. The notice does not fail the build, does not run in CI, and stays quiet when you set `CKELETIN_SKIP_UPDATE_CHECK=1`, when you are offline, or when no `ckeletin-upstream` remote exists. A local version ahead of upstream is not an update. The version you see is `.ckeletin/VERSION`. `version=` is a git tag that pins a commit; it is not a second version number. `task ckeletin:update` prints `CKELETIN_UPDATE_RESULT` with `from`, `to`, `kept`, `committed` and `discarded`. A kept replacement can still be uncommitted. A stop leaves `from` installed, `to` null and `kept` false.
 
 ## Local changes to `.ckeletin/`
 
@@ -46,10 +46,10 @@ task ckeletin:update discard_local=1
 A stop looks like:
 
 ```text
-CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"local_difference","from":"0.2.3","to":null,"committed":false,"discarded":false}
+CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"local_difference","from":"0.2.3","to":null,"kept":false,"committed":false,"discarded":false}
 ```
 
-`reason` is `uncommitted`, `local_difference`, or `unknown_version`. `discarded` is true only when a committed difference was discarded.
+`reason` identifies `uncommitted`, `local_difference`, `unknown_version`, `local_project_changes`, `upstream_unavailable` or `unknown_ref`. `discarded` is true only when a committed difference was discarded.
 
 ## Project defaults
 
