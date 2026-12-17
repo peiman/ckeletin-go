@@ -85,7 +85,7 @@
         "task validate:layering"
       ],
       "enforcement_level": "linter",
-      "evidence": "main.go starts the command layer (cmd and its output adapter). Business logic lives in internal/ping, internal/dev and internal/progress. Shared services include configuration, logging and JSON rendering. Presentation packages use render directly.\n",
+      "evidence": "main.go starts the command layer (cmd and its output adapter). Business logic lives in internal/ping and internal/dev. Infrastructure includes internal/progress, configuration, logging and shared JSON rendering. Public libraries live under pkg/. Presentation packages use render directly.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
