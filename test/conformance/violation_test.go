@@ -361,22 +361,18 @@ func TestViolation_ARCH001_FileOutsideComponent(t *testing.T) {
 
 	// Create a Go file in internal/ but outside any declared business package.
 	// go-arch-lint with ignoreNotFoundComponents:false should flag this.
-	root := projectRoot(t)
-	dir := filepath.Join(root, "internal", "orphan")
-	require.NoError(t, os.MkdirAll(dir, 0755))
-	defer func() {
-		os.RemoveAll(dir)
-	}()
+	dir, err := os.MkdirTemp(filepath.Join(projectRoot(t), "internal"), "archprobe")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, os.RemoveAll(dir)) })
 
-	err := os.WriteFile(filepath.Join(dir, "ckspec_violation.go"), []byte(`package orphan
-
-func ckspecViolation() {}
-`), 0644)
+	const name = "ckspec_violation.go"
+	err = os.WriteFile(filepath.Join(dir, name), []byte("package archprobe\n"), 0644)
 	require.NoError(t, err)
 
 	output, exitCode := runCheck(t, "go-arch-lint", "check")
-	assert.NotEqual(t, 0, exitCode,
-		"go-arch-lint should flag files outside declared components\nOutput: %s", output)
+	require.Equal(t, 1, exitCode, "%s", output)
+	assert.Contains(t, filepath.ToSlash(output), "internal/"+filepath.Base(dir)+"/"+name)
+	assert.Contains(t, output, "not attached to any component")
 }
 
 // ---------------------------------------------------------------------------
