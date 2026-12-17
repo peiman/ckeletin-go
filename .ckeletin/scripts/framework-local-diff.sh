@@ -85,7 +85,7 @@ stop_for() {
 		write_result false
 		exit 0
 	fi
-	printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"committed":false,"discarded":false}\n' \
+	printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"kept":false,"committed":false,"discarded":false}\n' \
 		"$reason" "$from_version"
 	exit 1
 }
@@ -159,7 +159,7 @@ fi
 
 if ! git fetch ckeletin-upstream HEAD; then
 	echo "framework-local-diff: failed to fetch the upstream default branch" >&2
-	exit 1
+	stop_for upstream_unavailable
 fi
 
 # The current version must still match the tip. Once a newer version

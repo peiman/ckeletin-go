@@ -269,6 +269,7 @@ func TestUpdateNudge_JSON(t *testing.T) {
 		t.Skip("skipping update-nudge integration test in short mode")
 	}
 	upstream, downstream := setupDownstream(t)
+	nudgeRunGit(t, upstream, "switch", "-c", "stable")
 	advanceUpstreamVersion(t, upstream, "0.2.0")
 
 	out, code := runNudge(t, downstream, nil, "--json")
