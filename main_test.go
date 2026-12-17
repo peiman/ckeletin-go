@@ -6,10 +6,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -452,4 +458,68 @@ func TestRun_JSONMode_Error(t *testing.T) {
 	assert.Equal(t, "error", envelope.Status)
 	assert.NotNil(t, envelope.Error)
 	assert.Contains(t, envelope.Error.Message, "simulated failure")
+}
+
+// ARCH-006 guards both halves of startup. A small main can still hide work in run or init.
+func TestEntryOnlyBootstraps(t *testing.T) {
+	source, err := os.ReadFile("main.go")
+	require.NoError(t, err)
+	module, err := exec.Command("go", "list", "-f", "{{.Module.Path}}", ".").Output()
+	require.NoError(t, err)
+	require.True(t, bootstrapOnly(string(source), strings.TrimSpace(string(module))),
+		"ARCH-006: main.go should only execute the root command and forward its status")
+}
+
+func TestEntryRejectsExtraWork(t *testing.T) {
+	const source = `package main
+import ("os"; "app/cmd"; "app/.ckeletin/pkg/output")
+// A comment is harmless.
+func run() int { return output.Execute(cmd.RootCmd) }
+func main() { os.Exit(run()) }
+`
+	require.True(t, bootstrapOnly(source, "app"))
+	for _, edit := range [][2]string{
+		{"return output", "_ = 20 * 25 / 100; return output"},
+		{"os.Exit", `_ = os.Getenv("MODE") == "fast"; os.Exit`},
+		{"run())", "run() + 1)"},
+		{"func main()", "func init() {}\nfunc main()"},
+		{"app/cmd", "other/cmd"},
+	} {
+		assert.False(t, bootstrapOnly(strings.Replace(source, edit[0], edit[1], 1), "app"), edit[1])
+	}
+}
+
+// Compare parsed declarations without comments or source positions. Module paths
+// follow the application name chosen during initialization.
+func bootstrapOnly(source, module string) bool {
+	file, err := parser.ParseFile(token.NewFileSet(), "main.go", source, parser.SkipObjectResolution)
+	if err != nil || file.Name.Name != "main" {
+		return false
+	}
+	var imports, functions []string
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || spec.Name != nil {
+			return false
+		}
+		imports = append(imports, path)
+	}
+	for _, decl := range file.Decls {
+		if group, ok := decl.(*ast.GenDecl); ok && group.Tok == token.IMPORT {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := format.Node(&buf, token.NewFileSet(), decl); err != nil {
+			return false
+		}
+		functions = append(functions, buf.String())
+	}
+	want := []string{"os", module + "/cmd", module + "/.ckeletin/pkg/output"}
+	slices.Sort(want)
+	slices.Sort(imports)
+	slices.Sort(functions)
+	return slices.Equal(imports, want) && slices.Equal(functions, []string{
+		"func main() {\n\tos.Exit(run())\n}",
+		"func run() int {\n\treturn output.Execute(cmd.RootCmd)\n}",
+	})
 }

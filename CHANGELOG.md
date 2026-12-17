@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Check the startup code in `main.go`. The entry test catches configuration reads, extra work and changes to the command exit status even in a short file.
+
 - Check exact Go directory names and parse public imports. The package check catches raw-string imports and ignores comments.
 
 - Restrict business packages to infrastructure and the Go standard library. The layering check now rejects direct imports of logging, configuration and terminal libraries.

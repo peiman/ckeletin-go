@@ -90,21 +90,16 @@ requirements:
   CKSPEC-ARCH-006:
     title: "Entry point minimality"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      main.go is a minimal wiring-only entry point (run() + error handling),
-      capped at 60 lines by a conform check so the size claim cannot silently
-      rot. validate-package-organization.sh verifies only main.go and
-      main_test.go exist at root. validate-command-patterns.sh enforces the
-      command-layer limits (run* functions ≤30-line target / 35 hard,
-      command files ≤80 advisory).
+      TestEntryOnlyBootstraps parses main.go and checks the imports, root
+      command call and exit status forwarding. The line cap is a separate
+      size check. Behavior behind the calls still needs review.
     checks:
-      - "task validate:package-organization"
-      - "task validate:commands"
+      - "go test -count=1 -run '^TestEntry' ."
       - "test $(wc -l < main.go) -le 60"
     violation_tests:
-      - "test/conformance/violation_test.go::TestViolation_ARCH006_OversizedCommand"
-      - "test/conformance/violation_test.go::TestViolation_ARCH006_MarkerWithoutJustification"
+      - "main_test.go::TestEntryRejectsExtraWork"
 
   CKSPEC-ARCH-007:
     title: "Package location enforcement"
