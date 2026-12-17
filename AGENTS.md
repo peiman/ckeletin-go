@@ -51,7 +51,7 @@ Loops, conditionals, and string manipulation belong in `internal/`. `cmd/` reads
 - TDD. Write the failing test first. Test and implementation land in one commit.
 - `task check` passes before every commit.
 - Never hardcode config keys. Define them in `.ckeletin/pkg/config/registry.go`, run `task generate:config:key-constants`, and read `config.Key*`.
-- Coverage does not go down. Overall minimum 85%. Use `testify/assert` or `testify/require`. Per-package floors are in `.ckeletin/scripts/check-coverage-project.sh`.
+- Coverage does not go down. Overall minimum 85%. Use `testify/assert` or `testify/require`. The project threshold is in `.ckeletin/scripts/check-coverage-project.sh`.
 - After adding a dependency, run `task check:license:source`. Allowed and denied licenses are in [docs/licenses.md](docs/licenses.md) ([ADR-011](.ckeletin/docs/adr/011-license-compliance.md)).
 - Conventional Commits (`feat`, `fix`, `docs`, `test`, `refactor`, `style`, `perf`, `build`, `ci`, `chore`). Branch prefixes match: `feat/`, `fix/`, `refactor/`, `docs/`.
 - Normal merge. Do not squash. Atomic commits are the history.

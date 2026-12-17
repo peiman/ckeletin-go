@@ -369,12 +369,14 @@ requirements:
     status: declared
     enforcement_level: script
     evidence: >
-      The project gate runs .ckeletin/scripts/check-coverage-project.sh.
-      Coverage measurements belong to the run that produced them.
+      task check enforces at least 85% of the statements in the dev-tagged
+      per-package profile for ./... and ./.ckeletin/pkg/... with no path exclusions.
+      The override can raise the minimum to 100%.
     checks:
-      - "go test -count=1 -run '^TestStatementCoverageBoundary$' ./test/conformance"
+      - "go test -count=1 -run '^TestStatementCoverage(Boundary|Scope)$' ./test/conformance"
     violation_tests:
       - "test/conformance/coverage_floor_test.go::TestStatementCoverageBoundary"
+      - "test/conformance/coverage_floor_test.go::TestStatementCoverageScope"
 
   CKSPEC-TEST-003:
     title: "Dependency injection over mocking"
