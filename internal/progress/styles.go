@@ -87,3 +87,23 @@ func MinimalStyle() *Style {
 		CounterStyle: lipgloss.NewStyle(),
 	}
 }
+
+// StatusPalette keeps terminal styling separate from status selection.
+type StatusPalette struct {
+	Pass, Warn, Fail       lipgloss.Style
+	Detail, Success, Error lipgloss.Style
+}
+
+// StatusStyles returns the palette for plain and emphasized status lines.
+func StatusStyles() StatusPalette {
+	pass := lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	fail := lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	return StatusPalette{
+		Pass:    pass,
+		Warn:    lipgloss.NewStyle().Foreground(lipgloss.Color("3")),
+		Fail:    fail,
+		Detail:  lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+		Success: pass.Bold(true),
+		Error:   fail.Bold(true),
+	}
+}

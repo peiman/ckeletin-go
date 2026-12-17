@@ -43,3 +43,15 @@ func TestDefaultStyle_HasAllFields(t *testing.T) {
 	assert.NotNil(t, style.MessageStyle)
 	assert.NotNil(t, style.CounterStyle)
 }
+
+func TestStatusStyles(t *testing.T) {
+	style := StatusStyles()
+	assert.Equal(t, style.Pass.GetForeground(), style.Success.GetForeground())
+	assert.Equal(t, style.Fail.GetForeground(), style.Error.GetForeground())
+	assert.NotEqual(t, style.Pass.GetForeground(), style.Warn.GetForeground())
+	assert.NotEqual(t, style.Warn.GetForeground(), style.Detail.GetForeground())
+	assert.False(t, style.Pass.GetBold())
+	assert.False(t, style.Fail.GetBold())
+	assert.True(t, style.Success.GetBold())
+	assert.True(t, style.Error.GetBold())
+}

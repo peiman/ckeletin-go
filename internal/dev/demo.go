@@ -1,15 +1,17 @@
 //go:build dev
 
-// internal/progress/demo.go
+// internal/dev/demo.go
 //
 // Demo sequences for the dev progress command (dev builds only).
 // Shows spinner, progress bar, and multi-phase progress.
 
-package progress
+package dev
 
 import (
 	"context"
 	"time"
+
+	"github.com/peiman/ckeletin-go/internal/progress"
 )
 
 // Default durations for demos (can be overridden via DemoOptions.Delay).
@@ -58,7 +60,7 @@ func newDemoConfig(delay time.Duration) demoConfig {
 
 // RunDemo runs the demos selected by opts against the given reporter.
 // With no selection it runs all demos: spinner, progress bar, and multi-phase.
-func RunDemo(ctx context.Context, reporter *Reporter, opts DemoOptions) error {
+func RunDemo(ctx context.Context, reporter *progress.Reporter, opts DemoOptions) error {
 	cfg := newDemoConfig(opts.Delay)
 
 	runAll := !opts.SpinnerOnly && !opts.BarOnly
@@ -85,7 +87,7 @@ func RunDemo(ctx context.Context, reporter *Reporter, opts DemoOptions) error {
 }
 
 // demoSpinner demonstrates indeterminate progress with a spinner.
-func demoSpinner(ctx context.Context, reporter *Reporter, cfg demoConfig) error {
+func demoSpinner(ctx context.Context, reporter *progress.Reporter, cfg demoConfig) error {
 	reporter.SetPhase("spinner-demo")
 	reporter.Start(ctx, "Simulating network request...")
 
@@ -101,7 +103,7 @@ func demoSpinner(ctx context.Context, reporter *Reporter, cfg demoConfig) error 
 }
 
 // demoProgressBar demonstrates determinate progress with a progress bar.
-func demoProgressBar(ctx context.Context, reporter *Reporter, cfg demoConfig) error {
+func demoProgressBar(ctx context.Context, reporter *progress.Reporter, cfg demoConfig) error {
 	reporter.SetPhase("progress-demo")
 	reporter.Start(ctx, "Processing items")
 
@@ -128,7 +130,7 @@ func demoProgressBar(ctx context.Context, reporter *Reporter, cfg demoConfig) er
 }
 
 // demoMultiPhase demonstrates multi-phase progress reporting.
-func demoMultiPhase(ctx context.Context, reporter *Reporter, cfg demoConfig) error {
+func demoMultiPhase(ctx context.Context, reporter *progress.Reporter, cfg demoConfig) error {
 	phases := []struct {
 		name  string
 		steps int

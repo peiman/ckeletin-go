@@ -29,6 +29,16 @@ import (
 	"github.com/spf13/viper"
 )
 
+// Reader exposes the effective configuration without giving consumers a setter.
+type Reader interface {
+	Get(key string) any
+	GetString(key string) string
+	IsSet(key string) bool
+}
+
+// Current reads from the active command configuration.
+func Current() Reader { return viper.GetViper() }
+
 // optionsProviders holds registered providers that return config options.
 var optionsProviders []func() []ConfigOption
 

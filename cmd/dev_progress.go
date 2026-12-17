@@ -5,13 +5,14 @@
 // cmd/dev_progress.go
 //
 // Progress package demonstration command (dev-only).
-// Thin wiring over internal/progress demo logic (ADR-001).
+// Thin wiring over internal/dev demo logic (ADR-001).
 
 package cmd
 
 import (
 	"context"
 
+	"github.com/peiman/ckeletin-go/internal/dev"
 	"github.com/peiman/ckeletin-go/internal/progress"
 	"github.com/spf13/cobra"
 )
@@ -59,7 +60,7 @@ func runDevProgress(cmd *cobra.Command, _ []string) error {
 		progress.WithOutput(cmd.ErrOrStderr(), useUI),
 	)
 
-	return progress.RunDemo(ctx, reporter, progress.DemoOptions{
+	return dev.RunDemo(ctx, reporter, dev.DemoOptions{
 		SpinnerOnly: spinnerOnly,
 		BarOnly:     barOnly,
 		Delay:       delay,

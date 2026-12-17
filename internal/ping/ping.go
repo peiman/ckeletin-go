@@ -5,8 +5,8 @@ package ping
 import (
 	"fmt"
 
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/logger"
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/progress"
-	"github.com/rs/zerolog/log"
 )
 
 // UIRunner is the interactive presentation port. The command layer injects it.
@@ -51,9 +51,9 @@ func (e *Executor) Execute(rep progress.Reporter) (*PingResponse, error) {
 	if rep == nil {
 		rep = progress.Nop{}
 	}
-	log.Debug().Str("component", "ping").Msg("Starting ping execution")
+	log := logger.Component("ping")
+	log.Debug().Msg("Starting ping execution")
 	log.Debug().
-		Str("component", "ping").
 		Str("message", e.cfg.Message).
 		Str("color", e.cfg.Color).
 		Bool("ui_enabled", e.cfg.UI).

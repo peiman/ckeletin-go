@@ -102,3 +102,13 @@ func TestRegistryIncludesCommandOptions(t *testing.T) {
 		assert.True(t, found, "Registry() missing core key %q", key)
 	}
 }
+
+func TestCurrentReadsActiveConfiguration(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	reader := config.Current()
+	assert.False(t, reader.IsSet(config.KeyAppLogLevel))
+	viper.Set(config.KeyAppLogLevel, "debug")
+	assert.Equal(t, "debug", reader.Get(config.KeyAppLogLevel))
+	assert.Equal(t, "debug", reader.GetString(config.KeyAppLogLevel))
+}
