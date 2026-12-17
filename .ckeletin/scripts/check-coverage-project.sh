@@ -1,11 +1,5 @@
 #!/bin/bash
-# Check if project coverage meets minimum threshold
-# Similar to codecov/project check
-#
-# Excludes from coverage calculation:
-# - _tui.go files (TUI code requires interactive testing)
-# - /demo/ directories (demo code is for documentation)
-
+# TEST-002. Count every statement reported by the per-package test run.
 set -eo pipefail
 
 COVERAGE_FILE="${COVERAGE_FILE:-coverage.txt}"
@@ -17,20 +11,12 @@ if [ ! -f "$COVERAGE_FILE" ]; then
     exit 1
 fi
 
-# Calculate coverage ourselves, excluding TUI and demo code
-# Format: file:line.col,line.col numStatements numHits
-#
-# When using -coverpkg=./..., each test binary emits coverage data for ALL
-# packages. gocovmerge can produce duplicate entries for the same block with
-# different hit counts (e.g., 0 from binaries that don't touch the code, >0
-# from the package's own tests). We deduplicate by taking the maximum hit
-# count per unique block before calculating coverage.
-#
-# Exclusions:
-#   - *_tui.go: Legacy TUI file naming convention
-#   - internal/check/executor.go: TUI executor (split from check_tui.go)
-#   - internal/check/summary.go: TUI summary rendering (split from check_tui.go)
-#   - /demo/: Demo code for documentation
+# Projects may require a higher floor. A lower value would disable TEST-002.
+if ! [[ "$MIN_COVERAGE" =~ ^[0-9]+([.][0-9]+)?$ ]] ||
+    ! awk -v min="$MIN_COVERAGE" 'BEGIN { exit !(min >= 85 && min <= 100) }'; then
+    echo "MIN_COVERAGE must be a percentage from 85 to 100" >&2
+    exit 1
+fi
 
 # Calculate per-package coverage from go test output.
 #
@@ -53,52 +39,23 @@ if ! go test -tags dev -coverprofile="$PERPKG_COV" -covermode=atomic ./... ./.ck
     exit 1
 fi
 
-total_statements=0
-covered_statements=0
-
-while IFS= read -r line; do
-    # Skip mode line, TUI, and demo code
-    if [[ "$line" == mode:* ]] || [[ "$line" == *"_tui.go"* ]] || [[ "$line" == *"/demo/"* ]] \
-       || [[ "$line" == *"internal/check/executor.go"* ]] \
-       || [[ "$line" == *"internal/check/summary.go"* ]]; then
-        continue
-    fi
-
-    if [[ $line =~ ([0-9]+)[[:space:]]+([0-9]+)$ ]]; then
-        stmts="${BASH_REMATCH[1]}"
-        hits="${BASH_REMATCH[2]}"
-
-        total_statements=$((total_statements + stmts))
-        if [ "$hits" -gt 0 ]; then
-            covered_statements=$((covered_statements + stmts))
-        fi
-    fi
-done < "$PERPKG_COV"
-
-if [ "$total_statements" -eq 0 ]; then
-    echo "❌ Failed to parse coverage data"
-    exit 1
-fi
-
-total_coverage=$(echo "scale=1; $covered_statements * 100 / $total_statements" | bc -l)
-
-# Compare coverage (using bc for floating point comparison)
-if command -v bc &> /dev/null; then
-    result=$(echo "$total_coverage >= $MIN_COVERAGE" | bc -l)
-else
-    # Fallback to awk if bc not available
-    result=$(awk -v tc="$total_coverage" -v min="$MIN_COVERAGE" 'BEGIN {print (tc >= min)}')
-fi
-
-echo "📊 Project Coverage: ${total_coverage}%"
-echo "🎯 Minimum Required: ${MIN_COVERAGE}%"
-
-if [ "$result" -eq 1 ]; then
-    echo "✅ Coverage check passed!"
-    exit 0
-else
-    diff=$(awk -v tc="$total_coverage" -v min="$MIN_COVERAGE" 'BEGIN {printf "%.2f", min - tc}')
-    echo "❌ Coverage check failed!"
-    echo "   Need ${diff}% more coverage to reach ${MIN_COVERAGE}%"
-    exit 1
-fi
+# Compare the raw counts before formatting. A displayed percentage can round
+# across the threshold. Go's profile ends each block with NumStmt and Count.
+awk -v min="$MIN_COVERAGE" '
+    NR == 1 { if ($0 != "mode: atomic") { invalid = 1; exit }; next }
+    NF < 3 || $(NF-1) !~ /^[0-9]+$/ || $NF !~ /^[0-9]+$/ { invalid = 1; exit }
+    { total += $(NF-1); if ($NF > 0) covered += $(NF-1) }
+    END {
+        if (invalid || total == 0) {
+            print "❌ Failed to parse coverage data"
+            exit 1
+        }
+        printf "📊 Project Coverage: %.1f%% (%d/%d statements)\n", int(1000 * covered / total) / 10, covered, total
+        printf "🎯 Minimum Required: %s%%\n", min
+        if (100 * covered < min * total) {
+            print "❌ Coverage check failed!"
+            exit 1
+        }
+        print "✅ Coverage check passed!"
+    }
+' "$PERPKG_COV"

@@ -1212,7 +1212,7 @@ tasks:
           fi
       # Enforce the project coverage threshold (85%) as part of the mandatory
       # gate. The binary/bash check above measures coverage but does not gate on
-      # it; this is the authoritative threshold check (excludes TUI/demo code).
+      # it; this is the authoritative threshold check for every reported statement.
       - task: test:coverage:project
       # The binary check above does not know about the mkdir-lock scan.
       # The script travels with .ckeletin/, so derived projects run it too.
