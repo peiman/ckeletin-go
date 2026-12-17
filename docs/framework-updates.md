@@ -91,9 +91,9 @@ The update runs in the following order.
 
 1. **Validates environment** — Confirms you're not running on the upstream ckeletin-go repo itself (run `task init` first)
 2. **Sets up remote** — Adds or reuses the `ckeletin-upstream` git remote pointing to `https://github.com/peiman/ckeletin-go.git`
-3. **Fetches upstream** — `git fetch ckeletin-upstream main` (or a specific tag if `version=vX.Y.Z` is set)
+3. **Fetches upstream** — `git fetch ckeletin-upstream HEAD` (or a specific tag if `version=vX.Y.Z` is set)
 4. **Captures old version** — Records current `.ckeletin/VERSION` for changelog diff
-5. **Replaces the framework tree** — removes `.ckeletin/` and checks out `ckeletin-upstream/main -- .ckeletin/`, so a file that exists only locally is not kept. Nothing outside `.ckeletin/` is checked out
+5. **Replaces the framework tree** — removes `.ckeletin/` and checks out `.ckeletin/` from the fetched commit, so a file that exists only locally is not kept. Nothing outside `.ckeletin/` is checked out
 6. **Rewrites imports** — Runs the AST-based import rewriter to replace the upstream module path with your project's module path (from `go.mod`)
 7. **Replaces derived names** — Rewrites the upstream module path and binary name in framework markdown and YAML, and the binary name plus env-var prefix in `.ckeletin/` Go files including tests, the same way `task init` did. Shell scripts are left unchanged. Go files marked `ckeletin:keep-upstream-names` are left unchanged so the rename tools' fixtures keep the upstream module path.
 8. **Tidies modules** — `go mod tidy` to update `go.mod`/`go.sum` if dependencies changed
@@ -228,7 +228,7 @@ task ckeletin:update:check-compatibility version=v0.2.0
 task ckeletin:update version=v0.2.0
 ```
 
-Without the `version` parameter, all commands default to the latest `main` branch.
+Without the `version` parameter, all commands follow the upstream default branch.
 
 ### How is the framework version released?
 
