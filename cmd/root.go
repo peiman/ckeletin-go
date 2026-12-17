@@ -572,7 +572,7 @@ Powered by Cobra, Viper, Zerolog, and Bubble Tea with enforced architecture patt
 
 	// Replace the literals above with the project overlay. The calls stay so
 	// the flags remain persistent and keep their CLI names and help text.
-	rootFlagDefaultsErr = applyRootFlagDefaults(projectDefaultsTOML)
+	rootFlagDefaultsErr = applyRootFlagDefaults(projectdefaults.TOML)
 	prepareRoot()
 }
 

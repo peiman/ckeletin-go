@@ -12,9 +12,17 @@ import (
 	"github.com/spf13/viper"
 )
 
-// projectDefaultsTOML is the overlay flag defaults are built from.
-// Production is the embedded project file. Tests replace the slice.
-var projectDefaultsTOML = projectdefaults.TOML
+// Command constructors run before Cobra can parse --output. Register their
+// flags with framework defaults if the overlay is invalid. The root command
+// validates the original bytes and returns the error in PersistentPreRunE.
+var projectDefaultsTOML = commandFlagDefaults(projectdefaults.TOML)
+
+func commandFlagDefaults(raw []byte) []byte {
+	if _, err := config.EffectiveRegistry(raw); err != nil {
+		return nil
+	}
+	return raw
+}
 
 // RegisterFlagsForPrefixWithOverrides registers Cobra flags for all configuration options
 // whose keys start with the provided prefix. It binds each flag to Viper using the

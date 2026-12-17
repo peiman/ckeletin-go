@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Report invalid project defaults in the requested output format. A typo in the embedded file no longer panics at startup or blocks help.
+
 - Check Go test imports for gomock, mockery and testify/mock even when Semgrep skips test files. The Semgrep rule now covers mockery and files outside the main package directories.
 
 - The architecture test now creates its own temporary package and checks the exact linter diagnostic. It leaves existing packages alone. The layer report classifies `internal/progress` as infrastructure, following ADR-009.
