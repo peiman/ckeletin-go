@@ -13,7 +13,6 @@ import (
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
 	"github.com/peiman/ckeletin-go/internal/projectdefaults"
-	"github.com/spf13/viper"
 )
 
 // projectDefaultsTOML is the overlay the inspector treats as the default.
@@ -48,9 +47,10 @@ func (ci *ConfigInspector) ListAllOptions() []config.ConfigOption {
 
 // GetEffectiveConfig returns a map of all config keys with their effective values
 func (ci *ConfigInspector) GetEffectiveConfig() map[string]interface{} {
+	values := config.Current()
 	result := make(map[string]interface{})
 	for _, opt := range ci.registry {
-		result[opt.Key] = viper.Get(opt.Key)
+		result[opt.Key] = values.Get(opt.Key)
 	}
 	return result
 }
@@ -65,6 +65,7 @@ type ConfigSources struct {
 
 // GetConfigSourceInfo returns configuration values grouped by their source
 func (ci *ConfigInspector) GetConfigSourceInfo(envPrefix string) *ConfigSources {
+	values := config.Current()
 	sources := &ConfigSources{
 		Defaults:    make(map[string]interface{}),
 		File:        make(map[string]interface{}),
@@ -77,19 +78,19 @@ func (ci *ConfigInspector) GetConfigSourceInfo(envPrefix string) *ConfigSources 
 		sources.Defaults[opt.Key] = opt.DefaultValue
 
 		// Effective (what Viper actually returns)
-		sources.Effective[opt.Key] = viper.Get(opt.Key)
+		sources.Effective[opt.Key] = values.Get(opt.Key)
 
 		// Check if value came from environment
 		envName := opt.EnvVarName(envPrefix)
-		if viper.IsSet(opt.Key) {
+		if values.IsSet(opt.Key) {
 			// If value is set and differs from default, it's from file or env
-			if fmt.Sprintf("%v", viper.Get(opt.Key)) != fmt.Sprintf("%v", opt.DefaultValue) {
+			if fmt.Sprintf("%v", values.Get(opt.Key)) != fmt.Sprintf("%v", opt.DefaultValue) {
 				// Simple heuristic: if env var would bind this key, assume env source
 				// (More sophisticated: check viper internals, but this is good enough for dev tool)
-				if viper.GetString(envName) != "" {
-					sources.Environment[opt.Key] = viper.Get(opt.Key)
+				if values.GetString(envName) != "" {
+					sources.Environment[opt.Key] = values.Get(opt.Key)
 				} else {
-					sources.File[opt.Key] = viper.Get(opt.Key)
+					sources.File[opt.Key] = values.Get(opt.Key)
 				}
 			}
 		}
@@ -190,12 +191,13 @@ func (ci *ConfigInspector) ExportToJSON(includeEffective bool) (string, error) {
 
 // ValidateConfig validates the current configuration
 func (ci *ConfigInspector) ValidateConfig() []error {
+	values := config.Current()
 	var errors []error
 
 	for _, opt := range ci.registry {
 		// Check required fields
 		if opt.Required {
-			value := viper.Get(opt.Key)
+			value := values.Get(opt.Key)
 			if value == nil || fmt.Sprintf("%v", value) == "" {
 				errors = append(errors, fmt.Errorf("required config key '%s' is not set", opt.Key))
 			}

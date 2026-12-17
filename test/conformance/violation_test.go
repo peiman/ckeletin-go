@@ -187,19 +187,24 @@ func TestViolation_ARCH004_BusinessImportsBusiness(t *testing.T) {
 		t.Skip("violation tests modify the source tree")
 	}
 
-	cleanup := writeViolationFile(t,
-		"internal/ping/ckspec_violation.go",
-		`package ping
-
-// Violation: business logic importing another business logic package.
-// Business packages must be isolated from each other.
-import _ "github.com/peiman/ckeletin-go/internal/docs"
-`)
-	defer cleanup()
-
-	output, exitCode := runCheck(t, "go-arch-lint", "check")
-	assert.NotEqual(t, 0, exitCode,
-		"go-arch-lint should fail when business packages import each other\nOutput: %s", output)
+	for _, target := range []string{
+		"github.com/peiman/ckeletin-go/internal/dev",
+		"github.com/peiman/ckeletin-go/pkg/checkmate",
+		"github.com/spf13/viper",
+		"github.com/rs/zerolog/log",
+		"github.com/charmbracelet/lipgloss",
+		"github.com/charmbracelet/bubbletea",
+		"github.com/mattn/go-isatty",
+	} {
+		t.Run(filepath.Base(target), func(t *testing.T) {
+			t.Cleanup(writeViolationFile(t, "internal/ping/arch004_violation.go",
+				"package ping\nimport _ \""+target+"\"\n"))
+			output, status := runCheck(t, "go-arch-lint", "check")
+			require.Equal(t, 1, status, output)
+			assert.Contains(t, output, "arch004_violation.go")
+			assert.Contains(t, output, target)
+		})
+	}
 }
 
 // ---------------------------------------------------------------------------

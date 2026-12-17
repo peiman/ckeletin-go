@@ -17,6 +17,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Changed
 
+- Use `config.Current()` to read command settings through a read-only interface. ADR-009 describes how to register a business package and keep its external dependencies in shared services.
+
 - `pkg/render` now owns JSON envelopes and completed writes. `pkg/output` keeps its existing API and handles Cobra integration. Updating a recognized lint configuration adds the renderer without rewriting application imports.
 - The upstream conformance command checks the spec digest and reports mapping checks separately from verified behavior. Derived projects still skip upstream declarations.
 

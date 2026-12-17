@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Restrict business packages to infrastructure and the Go standard library. The layering check now rejects direct imports of logging, configuration and terminal libraries.
+
 - Audit the full `config validate` report after delivery. In JSON, read warning and failure reports from `error.details`. The `data` field is now null on failure. Successful reports stay in `data`.
 
 - Record the shell, destination, byte count and SHA-256 digest after a completion script is written. If audit startup fails, the command returns an error before writing the script.

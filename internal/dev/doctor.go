@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/peiman/ckeletin-go/internal/progress"
 )
 
 // goVersionFile pins the project's Go toolchain and is the SSOT for the
@@ -57,25 +57,17 @@ const (
 	CheckFailed
 )
 
-// Styling for check statuses
-var (
-	passStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))   // Green
-	warnStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))   // Yellow
-	failStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))   // Red
-	detailStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240")) // Gray
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Bold(true)
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true)
-)
+var statusStyle = progress.StatusStyles()
 
 // String returns a colorized string representation of CheckStatus
 func (s CheckStatus) String() string {
 	switch s {
 	case CheckPassed:
-		return passStyle.Render("✓ PASS")
+		return statusStyle.Pass.Render("✓ PASS")
 	case CheckWarning:
-		return warnStyle.Render("⚠ WARN")
+		return statusStyle.Warn.Render("⚠ WARN")
 	case CheckFailed:
-		return failStyle.Render("✗ FAIL")
+		return statusStyle.Fail.Render("✗ FAIL")
 	default:
 		return "?"
 	}
@@ -157,7 +149,7 @@ func (d *Doctor) FormatResults() string {
 			_, _ = fmt.Fprintf(&sb, "  %s\n", check.Message)
 		}
 		if check.Details != "" {
-			_, _ = fmt.Fprintf(&sb, "  %s\n", detailStyle.Render(check.Details))
+			_, _ = fmt.Fprintf(&sb, "  %s\n", statusStyle.Detail.Render(check.Details))
 		}
 		sb.WriteString("\n")
 	}
@@ -182,11 +174,11 @@ func (d *Doctor) FormatResults() string {
 		passed, warnings, failed)
 
 	if failed > 0 {
-		sb.WriteString("\n" + errorStyle.Render("❌ Environment has issues that need attention") + "\n")
+		sb.WriteString("\n" + statusStyle.Error.Render("❌ Environment has issues that need attention") + "\n")
 	} else if warnings > 0 {
-		sb.WriteString("\n" + warnStyle.Render("⚠️  Environment is functional but has warnings") + "\n")
+		sb.WriteString("\n" + statusStyle.Warn.Render("⚠️  Environment is functional but has warnings") + "\n")
 	} else {
-		sb.WriteString("\n" + successStyle.Render("✅ Environment is healthy") + "\n")
+		sb.WriteString("\n" + statusStyle.Success.Render("✅ Environment is healthy") + "\n")
 	}
 
 	return sb.String()

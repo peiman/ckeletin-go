@@ -119,7 +119,7 @@ We adopt a **4-layer architecture** optimized for CLI applications:
 - **Imported by**: Entry layer only
 - **Key Rule**: Business logic cannot import Cobra. The commands layer can. `.ckeletin/pkg/output` can too: it registers `--output` and runs the command (`Execute`). See ADR-013.
 
-**3. Business Logic Layer (internal/ping, internal/dev, internal/progress)**
+**3. Business Logic Layer (internal/ping, internal/dev)**
 - Feature-specific implementations
 - Domain logic with no CLI framework dependencies
 - Executor pattern for command execution
@@ -128,9 +128,15 @@ We adopt a **4-layer architecture** optimized for CLI applications:
 - **Key Rules**:
   - No Cobra imports
   - No imports from cmd/
-  - Business packages isolated from each other (ping cannot import docs)
+  - Business packages isolated from each other (ping cannot import dev)
 
-**4. Infrastructure Layer (configuration, logging, shared rendering)**
+**4. Infrastructure Layer (configuration, logging, progress and shared rendering)**
+
+The dev progress command runs its demo sequence in `internal/dev`. The
+reusable event handlers and terminal styles live in `internal/progress`.
+Business packages read configuration through `config.Current()` and log
+through `logger.Component`. External libraries stay behind those services.
+
 - Cross-cutting concerns
 - Shared services available to all layers
 - External system integration (Viper, Zerolog, Bubble Tea)
@@ -160,6 +166,7 @@ We adopt a **4-layer architecture** optimized for CLI applications:
 **Forbidden Dependencies:**
 - Business Logic → Command (would couple to CLI)
 - Business Logic → Entry (architectural violation)
+- Business Logic → other business packages, public helpers or vendor libraries
 - Infrastructure → Business Logic (wrong direction)
 - Infrastructure → Command (wrong direction)
 - Business logic → Cobra (`cmd/` and `.ckeletin/pkg/output` may import it)
@@ -277,11 +284,10 @@ ckeletin-go/
 │
 └── internal/
     ├── ping/                  # Layer 3: Business Logic
-    ├── docs/                  # Layer 3: Business Logic
-    │
-    ├── config/                # Layer 4: Infrastructure
-    ├── logger/                # Layer 4: Infrastructure
-    └── ui/                    # Layer 4: Infrastructure
+    ├── dev/                   # Layer 3: Business Logic
+    ├── docs/                  # Presentation
+    ├── ui/                    # Presentation
+    └── progress/              # Layer 4: Infrastructure
 ```
 
 ### go-arch-lint Configuration
@@ -289,8 +295,8 @@ ckeletin-go/
 See `.go-arch-lint.yml` for complete configuration.
 
 Key features:
-- Uses `exclude` patterns for zero-maintenance (infrastructure list is stable)
-- Automatically includes new business logic packages under `internal/`
+- Lists the packages in each layer explicitly
+- Rejects business imports outside infrastructure and the standard library
 - Enforces external dependency rules (Cobra only in cmd/ and its output adapter)
 
 ### Adding New Commands
@@ -298,9 +304,9 @@ Key features:
 When adding a new command (e.g., `task init`):
 
 1. **Create business logic**: `internal/init/executor.go`
-   - Automatically included in business layer (no config update needed)
+   - Add `internal/init/**` to `components.business.in` in `.go-arch-lint.yml`
    - Cannot import cmd/ or other business logic
-   - Can import infrastructure (config, logger, ui)
+   - Can import infrastructure (config, logger, progress)
 
 2. **Create command wrapper**: `cmd/init.go`
    - Ultra-thin (~20-30 lines, ADR-001)
