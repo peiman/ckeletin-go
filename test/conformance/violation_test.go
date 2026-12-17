@@ -20,6 +20,7 @@ package conformance
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -463,35 +464,53 @@ package cmd
 
 // ---------------------------------------------------------------------------
 // CKSPEC-TEST-003: Dependency injection over mocking
-// Enforcement: grep for mock frameworks in go.mod (script level)
-// Violation: go.mod references gomock
-// ---------------------------------------------------------------------------
-
+// Enforcement: Semgrep checks imports, including aliases and test packages.
 func TestViolation_TEST003_MockFrameworkImport(t *testing.T) {
 	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
+		t.Skip("requires Semgrep")
+	}
+	rules, err := os.ReadFile(filepath.Join(projectRoot(t), ".semgrep.yml"))
+	require.NoError(t, err)
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".semgrep.yml"), rules, 0600))
+
+	args := []string{"scan", "--metrics=off", "--config", ".semgrep.yml", "--json", "--error", "--quiet"}
+	want := []string{}
+	for _, tc := range mockImportCases {
+		path := filepath.Join(dir, tc.path)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0700))
+		source := "package fixture\nimport alias \"" + tc.module + "\"\n// import \"go.uber.org/mock/gomock\"\n"
+		require.NoError(t, os.WriteFile(path, []byte(source), 0600))
+		args = append(args, tc.path)
+		if tc.forbidden {
+			want = append(want, tc.path)
+		}
 	}
 
-	// The semgrep rule ckeletin-no-mock-frameworks catches mock framework
-	// imports in Go files. Create a file with a gomock import and verify
-	// semgrep detects it.
-	cleanup := writeViolationFile(t,
-		"cmd/ckspec_violation.go",
-		`package cmd
-
-import "go.uber.org/mock/gomock"
-
-// Violation: mock framework import.
-// Semgrep rule ckeletin-no-mock-frameworks should catch this.
-var _ = gomock.Controller{}
-`)
-	defer cleanup()
-
-	// Run semgrep with local rules only (matches task check:sast)
-	output, exitCode := runCheck(t, "semgrep", "scan", "--config", ".semgrep.yml",
-		"--error", "--quiet", "cmd/ckspec_violation.go")
-	assert.NotEqual(t, 0, exitCode,
-		"semgrep should flag mock framework import\nOutput: %s", output)
+	scan := exec.Command("semgrep", args...)
+	scan.Dir = dir
+	data, err := scan.Output()
+	var failure *exec.ExitError
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, 1, failure.ExitCode(), "%s", failure.Stderr)
+	var report struct {
+		Errors  []json.RawMessage
+		Results []struct {
+			ID    string `json:"check_id"`
+			Path  string
+			Start struct{ Line int }
+		}
+	}
+	require.NoError(t, json.Unmarshal(data, &report))
+	require.Empty(t, report.Errors)
+	var got []string
+	for _, result := range report.Results {
+		if result.ID == "ckeletin-no-mock-frameworks" {
+			assert.Equal(t, 2, result.Start.Line)
+			got = append(got, filepath.ToSlash(result.Path))
+		}
+	}
+	assert.ElementsMatch(t, want, got)
 }
 
 // ---------------------------------------------------------------------------

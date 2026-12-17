@@ -481,13 +481,14 @@
     },
     "CKSPEC-TEST-003": {
       "checks": [
-        "test -f .semgrep.yml"
+        "go test -count=1 -run '^TestMockImport' ./test/conformance"
       ],
-      "enforcement_level": "sast",
-      "evidence": "Semgrep rule ckeletin-no-mock-frameworks detects gomock/mockery/ testify-mock imports in Go files. Violation test creates a file with a gomock import and verifies semgrep catches it.\n",
+      "enforcement_level": "test",
+      "evidence": "Parse Go test imports for gomock, mockery and testify/mock even when Semgrep skips tests. Check the complementary Semgrep rule against explicit files and require the expected diagnostics.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
+        "test/conformance/mock_imports_test.go::TestMockImportNames",
         "test/conformance/violation_test.go::TestViolation_TEST003_MockFrameworkImport"
       ]
     },
