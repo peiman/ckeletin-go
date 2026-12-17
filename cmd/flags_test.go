@@ -738,7 +738,7 @@ func TestRegisterFlags_ProjectDefaultIsFlagDefault(t *testing.T) {
 	t.Cleanup(viper.Reset)
 	orig := projectDefaultsTOML
 	t.Cleanup(func() { projectDefaultsTOML = orig })
-	projectDefaultsTOML = []byte("[defaults]\n\"app.ping.output_message\" = \"from-project\"\n")
+	projectDefaultsTOML = commandFlagDefaults([]byte("[defaults]\n\"app.ping.output_message\" = \"from-project\"\n"))
 
 	cmd := &cobra.Command{Use: "ping"}
 	err := RegisterFlagsForPrefixWithOverrides(cmd, "app.ping.", nil)
@@ -767,6 +767,7 @@ func TestRegisterFlags_UnknownProjectDefault(t *testing.T) {
 	orig := projectDefaultsTOML
 	t.Cleanup(func() { projectDefaultsTOML = orig })
 	projectDefaultsTOML = []byte("[defaults]\n\"nope\" = \"x\"\n")
+	assert.Nil(t, commandFlagDefaults(projectDefaultsTOML), "startup must still register command flags")
 
 	cmd := &cobra.Command{Use: "ping"}
 	err := RegisterFlagsForPrefixWithOverrides(cmd, "app.ping.", nil)

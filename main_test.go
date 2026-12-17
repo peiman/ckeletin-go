@@ -523,3 +523,42 @@ func bootstrapOnly(source, module string) bool {
 		"func run() int {\n\treturn output.Execute(cmd.RootCmd)\n}",
 	})
 }
+
+// Exercise package initialization with a broken embedded overlay, before
+// run() or a test can replace any in-memory defaults.
+func TestRun_UnknownProjectDefault(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a CLI with a different embedded project file")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "defaults.toml")
+	require.NoError(t, os.WriteFile(path, []byte("[defaults]\nunknown_project_option = true\n"), 0o600))
+	overlay := filepath.Join(dir, "overlay.json")
+	data, err := json.Marshal(map[string]map[string]string{
+		"Replace": {"internal/projectdefaults/ckeletin-project.toml": path},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(overlay, data, 0o600))
+	binary := filepath.Join(dir, "demo.exe")
+	out, err := exec.Command("go", "build", "-overlay", overlay, "-o", binary, ".").CombinedOutput()
+	require.NoError(t, err, "%s", out)
+
+	proc := exec.Command(binary, "--output", "json", "ping")
+	proc.Dir, proc.Env = dir, isolateSubprocessEnv(dir)
+	stdout, err := proc.Output()
+	var failure *exec.ExitError
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, 1, failure.ExitCode(), "%s", failure.Stderr)
+	assert.Empty(t, failure.Stderr)
+	var envelope output.JSONEnvelope
+	require.NoError(t, json.Unmarshal(stdout, &envelope))
+	assert.Equal(t, "error", envelope.Status)
+	require.NotNil(t, envelope.Error)
+	assert.Contains(t, envelope.Error.Message, "unknown_project_option")
+
+	help := exec.Command(binary, "--help")
+	help.Dir, help.Env = dir, isolateSubprocessEnv(dir)
+	out, err = help.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	assert.Contains(t, string(out), "Usage:")
+}
