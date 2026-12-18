@@ -13,6 +13,9 @@
 # Simple commands with no special characters may stay as plain double-quoted
 # one-liners (e.g. "task validate:layering").
 
+# When adopting a spec, copy its spec/requirements.json unchanged to
+# conformance/requirements.json, update the mapping and its digest, then run
+# task generate:conformance-report and task conform.
 spec_version: "0.17.1"
 spec_sha256: "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956"
 
@@ -192,15 +195,11 @@ requirements:
     status: declared
     enforcement_level: script
     evidence: >
-      task conform validates every requirement ID is present in
-      conformance-mapping.yaml before running checks. Missing IDs
-      cause the generator to fail with a non-zero exit code. The mapped
-      count is computed from the mapping and is not restated here, so this
-      sentence cannot go stale. The ENF-008 drift guard rejects a
-      handwritten count even when the number matches.
+      The report generator compares the mapping version, digest and ID set
+      with conformance/requirements.json before writing any output. The
+      release gate independently checks the latest published manifest.
     checks:
-      - "test -f conformance-mapping.yaml"
-      - "test -f .ckeletin/scripts/conform.sh"
+      - "go test -tags conformance ./test/conformance -run '^TestViolation_ENF005_IncompleteMapping$'"
     violation_tests:
       - "test/conformance/violation_test.go::TestViolation_ENF005_IncompleteMapping"
 

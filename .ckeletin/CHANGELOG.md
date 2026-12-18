@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Report generation checks the target spec before emitting JSON. Missing or unknown requirement IDs stop generation and leave the previous report intact. New applications omit the reference manifest.
+
 - Conformance prints failed checks after review suggestions so the failing command stays visible when CI shows only the end of the log.
 
 - A reference release cannot accept a derived project's no-op or a cached spec when the live manifest is unavailable.

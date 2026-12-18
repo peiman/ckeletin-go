@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `task generate:conformance-report` rejects incomplete mappings offline using the pinned spec manifest. Release checks still require the current spec.
+
 - Report invalid project defaults in the requested output format. A typo in the embedded file no longer panics at startup or blocks help.
 
 - Check Go test imports for gomock, mockery and testify/mock even when Semgrep skips test files. The Semgrep rule now covers mockery and files outside the main package directories.

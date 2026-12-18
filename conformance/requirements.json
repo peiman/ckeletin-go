@@ -1,0 +1,406 @@
+{
+  "spec_version": "0.17.1",
+  "content_sha256": "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956",
+  "requirements": [
+    {
+      "id": "CKSPEC-AGENT-001",
+      "title": "Universal agent guide",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Agent Readiness",
+      "since": "v0.2.0"
+    },
+    {
+      "id": "CKSPEC-AGENT-002",
+      "title": "No provider-specific content in universal guide",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Agent Readiness",
+      "since": "v0.2.0",
+      "modified": "v0.11.0"
+    },
+    {
+      "id": "CKSPEC-AGENT-003",
+      "title": "Provider-specific guides follow provider guidance",
+      "level": "SHOULD",
+      "verification": "manual",
+      "domain": "Agent Readiness",
+      "since": "v0.2.0"
+    },
+    {
+      "id": "CKSPEC-AGENT-004",
+      "title": "Agent guide completeness",
+      "level": "SHOULD",
+      "verification": "manual",
+      "domain": "Agent Readiness",
+      "since": "v0.2.0"
+    },
+    {
+      "id": "CKSPEC-AGENT-005",
+      "title": "CLI as the agent interface",
+      "level": "MUST",
+      "verification": "manual",
+      "domain": "Agent Readiness",
+      "since": "v0.2.0"
+    },
+    {
+      "id": "CKSPEC-AGENT-006",
+      "title": "Machine-readable command catalog",
+      "level": "SHOULD",
+      "verification": "automated",
+      "domain": "Agent Readiness",
+      "since": "v0.8.0"
+    },
+    {
+      "id": "CKSPEC-AGENT-007",
+      "title": "Scaffold artifact ownership boundary",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Agent Readiness",
+      "since": "v0.9.0"
+    },
+    {
+      "id": "CKSPEC-ARCH-001",
+      "title": "Four-layer architecture",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Architecture",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ARCH-002",
+      "title": "Directed dependencies",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Architecture",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ARCH-003",
+      "title": "CLI framework isolation",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Architecture",
+      "since": "v0.1.0",
+      "modified": "v0.13.1"
+    },
+    {
+      "id": "CKSPEC-ARCH-004",
+      "title": "Business logic isolation",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Architecture",
+      "since": "v0.1.0",
+      "modified": "v0.3.0"
+    },
+    {
+      "id": "CKSPEC-ARCH-005",
+      "title": "Infrastructure independence",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Architecture",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ARCH-006",
+      "title": "Entry point minimality",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Architecture",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ARCH-007",
+      "title": "Package location enforcement",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Architecture",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-CL-001",
+      "title": "CHANGELOG.md in repository root",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Changelog",
+      "since": "v0.1.2"
+    },
+    {
+      "id": "CKSPEC-CL-002",
+      "title": "Keep a Changelog format",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Changelog",
+      "since": "v0.1.2"
+    },
+    {
+      "id": "CKSPEC-CL-003",
+      "title": "ISO 8601 dates",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Changelog",
+      "since": "v0.1.2"
+    },
+    {
+      "id": "CKSPEC-CL-004",
+      "title": "Semantic Versioning",
+      "level": "MUST",
+      "verification": "manual",
+      "domain": "Changelog",
+      "since": "v0.1.2"
+    },
+    {
+      "id": "CKSPEC-CL-005",
+      "title": "Unreleased section",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Changelog",
+      "since": "v0.1.2"
+    },
+    {
+      "id": "CKSPEC-CL-006",
+      "title": "Human review before release",
+      "level": "MUST",
+      "verification": "manual",
+      "domain": "Changelog",
+      "since": "v0.1.2",
+      "modified": "v0.16.0"
+    },
+    {
+      "id": "CKSPEC-CL-007",
+      "title": "Version comparison links",
+      "level": "SHOULD",
+      "verification": "automated",
+      "domain": "Changelog",
+      "since": "v0.1.2"
+    },
+    {
+      "id": "CKSPEC-ENF-001",
+      "title": "Automated enforcement required",
+      "level": "MUST",
+      "verification": "manual",
+      "domain": "Enforcement",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ENF-002",
+      "title": "Enforcement ladder",
+      "level": "SHOULD",
+      "verification": "manual",
+      "domain": "Enforcement",
+      "since": "v0.1.0",
+      "modified": "v0.10.0"
+    },
+    {
+      "id": "CKSPEC-ENF-003",
+      "title": "Document enforcement gaps",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Enforcement",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ENF-004",
+      "title": "Enforcement audit table",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Enforcement",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-ENF-005",
+      "title": "Conformance mapping completeness",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Enforcement",
+      "since": "v0.3.0"
+    },
+    {
+      "id": "CKSPEC-ENF-006",
+      "title": "Violation tests for enforcement claims",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Enforcement",
+      "since": "v0.3.0",
+      "modified": "v0.4.0"
+    },
+    {
+      "id": "CKSPEC-ENF-007",
+      "title": "Automatic feedback signals",
+      "level": "SHOULD",
+      "verification": "automated",
+      "domain": "Enforcement",
+      "since": "v0.3.0"
+    },
+    {
+      "id": "CKSPEC-ENF-008",
+      "title": "Anchored conformance evidence",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Enforcement",
+      "since": "v0.6.0",
+      "modified": "v0.11.0"
+    },
+    {
+      "id": "CKSPEC-ENF-009",
+      "title": "Conformance gate on release",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Enforcement",
+      "since": "v0.6.0",
+      "modified": "v0.9.0"
+    },
+    {
+      "id": "CKSPEC-ENF-010",
+      "title": "Published machine-readable conformance report",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Enforcement",
+      "since": "v0.7.0",
+      "modified": "v0.16.0"
+    },
+    {
+      "id": "CKSPEC-ENF-011",
+      "title": "Tooling robustness to nested checkouts",
+      "level": "MUST",
+      "verification": "partial",
+      "domain": "Enforcement",
+      "since": "v0.10.0",
+      "modified": "v0.17.1"
+    },
+    {
+      "id": "CKSPEC-OUT-001",
+      "title": "Three-stream output separation",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Output",
+      "since": "v0.2.0"
+    },
+    {
+      "id": "CKSPEC-OUT-002",
+      "title": "Machine-readable output mode",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Output",
+      "since": "v0.2.0",
+      "modified": "v0.14.0"
+    },
+    {
+      "id": "CKSPEC-OUT-003",
+      "title": "Standardized output envelope",
+      "level": "SHOULD",
+      "verification": "automated",
+      "domain": "Output",
+      "since": "v0.2.0",
+      "modified": "v0.14.0"
+    },
+    {
+      "id": "CKSPEC-OUT-004",
+      "title": "Shadow logging",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Output",
+      "since": "v0.2.0",
+      "modified": "v0.17.0"
+    },
+    {
+      "id": "CKSPEC-OUT-005",
+      "title": "Output isolation from business logic",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Output",
+      "since": "v0.2.0"
+    },
+    {
+      "id": "CKSPEC-OUT-006",
+      "title": "Build identity in version output",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Output",
+      "since": "v0.5.0"
+    },
+    {
+      "id": "CKSPEC-TEST-001",
+      "title": "Test-driven development",
+      "level": "MUST",
+      "verification": "manual",
+      "domain": "Testing",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-TEST-002",
+      "title": "Minimum coverage threshold",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Testing",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-TEST-003",
+      "title": "Dependency injection over mocking",
+      "level": "SHOULD",
+      "verification": "partial",
+      "domain": "Testing",
+      "since": "v0.1.0",
+      "modified": "v0.13.1"
+    },
+    {
+      "id": "CKSPEC-TEST-004",
+      "title": "Atomic test commits",
+      "level": "MUST",
+      "verification": "manual",
+      "domain": "Testing",
+      "since": "v0.1.0"
+    },
+    {
+      "id": "CKSPEC-TEST-005",
+      "title": "Exercise the candidate in a generated application",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Testing",
+      "since": "v0.15.0"
+    },
+    {
+      "id": "CKSPEC-UPD-001",
+      "title": "Notice when a newer framework version exists",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Framework Updates",
+      "since": "v0.12.0"
+    },
+    {
+      "id": "CKSPEC-UPD-002",
+      "title": "One command updates only the framework",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Framework Updates",
+      "since": "v0.12.0",
+      "modified": "v0.13.0"
+    },
+    {
+      "id": "CKSPEC-UPD-003",
+      "title": "Machine-readable update status",
+      "level": "SHOULD",
+      "verification": "automated",
+      "domain": "Framework Updates",
+      "since": "v0.12.0",
+      "modified": "v0.13.0"
+    },
+    {
+      "id": "CKSPEC-UPD-004",
+      "title": "Project defaults survive a framework update",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Framework Updates",
+      "since": "v0.13.0"
+    },
+    {
+      "id": "CKSPEC-UPD-005",
+      "title": "Preserve consumer work and make updates recoverable",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Framework Updates",
+      "since": "v0.15.0"
+    }
+  ]
+}

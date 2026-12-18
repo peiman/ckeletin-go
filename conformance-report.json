@@ -648,11 +648,10 @@
     },
     "CKSPEC-ENF-005": {
       "checks": [
-        "test -f conformance-mapping.yaml",
-        "test -f .ckeletin/scripts/conform.sh"
+        "go test -tags conformance ./test/conformance -run '^TestViolation_ENF005_IncompleteMapping$'"
       ],
       "enforcement_level": "script",
-      "evidence": "task conform validates every requirement ID is present in conformance-mapping.yaml before running checks. Missing IDs cause the generator to fail with a non-zero exit code. The mapped count is computed from the mapping and is not restated here, so this sentence cannot go stale. The ENF-008 drift guard rejects a handwritten count even when the number matches.\n",
+      "evidence": "The report generator compares the mapping version, digest and ID set with conformance/requirements.json before writing any output. The release gate independently checks the latest published manifest.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
