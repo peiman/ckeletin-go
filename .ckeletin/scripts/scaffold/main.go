@@ -192,6 +192,11 @@ func main() {
 		fmt.Printf("    Updated %d Go files\n", goCount)
 	}
 
+	if err := writeConsumerFiles(newName); err != nil {
+		fmt.Fprintf(os.Stderr, "Error preparing project files: %v\n", err)
+		os.Exit(1)
+	}
+
 	// Register upstream pkg/ as vendor AFTER text replacement
 	// (replaceInTextFiles would rewrite oldModule to newModule in the vendor entry)
 	fmt.Println("  ✓ Registering upstream pkg/ as vendor dependency")
@@ -294,13 +299,20 @@ func updateTaskfile(oldName, newName string) error {
 		return err
 	}
 
-	lines := strings.Split(string(content), "\n")
-	for i, line := range lines {
-		if strings.Contains(line, "BINARY_NAME:") {
-			// Replace the old name with new name
-			lines[i] = strings.ReplaceAll(line, oldName, newName)
-			break
+	// Drop maintainer recipes together with their upstream-only inputs.
+	var lines []string
+	skip := false
+	for _, line := range strings.Split(string(content), "\n") {
+		if strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   ") {
+			skip = line == "  release:framework:" || line == "  generate:conformance-report:"
 		}
+		if skip {
+			continue
+		}
+		if strings.Contains(line, "BINARY_NAME:") {
+			line = strings.ReplaceAll(line, oldName, newName)
+		}
+		lines = append(lines, line)
 	}
 
 	updated := strings.Join(lines, "\n")

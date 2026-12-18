@@ -45,6 +45,15 @@ func removeFrameworkOnlyArtifacts(projectRoot string) error {
 		"conformance-mapping.yaml",
 		"conformance-report.json",
 		"SHOWCASE.md",
+		".github/workflows/conformance.yml",
+		"scripts/release-framework.sh",
+		"test/integration/framework_release_test.go",
+		"docs/benchmarks.md",
+		"docs/adr/100-plugin-architecture.md",
+		"logo/ckeletin-go-banner.png",
+		"logo/ckeletin-go-banner-1280x640.png",
+		"logo/ckeletin-go-banner.psd",
+		"logo/ckeletin-go-logo-large.png",
 	}
 	for _, artifact := range artifacts {
 		path := filepath.Join(projectRoot, artifact)
