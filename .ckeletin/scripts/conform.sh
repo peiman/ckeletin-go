@@ -40,7 +40,13 @@ if [ -z "$CURRENT_MODULE" ]; then
     echo "FAILED — conform.sh: no 'module' directive parsed from go.mod." >&2
     exit 1
 fi
+require_reference="${CKELETIN_REQUIRE_REFERENCE:-0}"
+unset CKELETIN_REQUIRE_REFERENCE
 if [ "$CURRENT_MODULE" != "$REFERENCE_MODULE" ]; then
+    if [[ "$require_reference" == 1 ]]; then
+        echo "Expected $REFERENCE_MODULE, found $CURRENT_MODULE. Verified nothing." >&2
+        exit 1
+    fi
     echo "ckeletin conformance gate — subject: derived project (${CURRENT_MODULE})."
     echo "  This repository is not the ckeletin-go reference implementation, so there is"
     echo "  no implementation-conformance to verify here (CKSPEC-AGENT-007, CKSPEC-ENF-009)."
@@ -163,7 +169,7 @@ if [[ -n "$SPEC_JSON" ]]; then
     mkdir -p "$(dirname "$CACHE_FILE")"
     echo "$SPEC_JSON" > "$CACHE_FILE"
     SOURCE="fetched from spec repo"
-elif [[ -f "$CACHE_FILE" && "${GITHUB_REF:-}" != refs/tags/* ]]; then
+elif [[ -f "$CACHE_FILE" && "$require_reference" != 1 && "${GITHUB_REF:-}" != refs/tags/* ]]; then
     # Fall back to last cached version
     SPEC_JSON=$(cat "$CACHE_FILE")
     SOURCE="cached (offline)"
@@ -389,15 +395,16 @@ if [[ $WARNING_COUNT -gt 0 ]]; then
     echo ""
 fi
 
-if [[ $FAILED_CHECKS -gt 0 ]]; then
-    echo "❌ Failed checks ($FAILED_CHECKS):"
-    sed 's/^/  - /' "$FAIL_FILE"
-    echo ""
-fi
-
 if [[ $FEEDBACK_COUNT -gt 0 ]]; then
     echo "📋 Feedback signals (ENF-007):"
     sed 's/^/  - /' "$FEEDBACK_FILE"
+    echo ""
+fi
+
+# Keep failures visible in truncated CI logs.
+if [[ $FAILED_CHECKS -gt 0 ]]; then
+    echo "❌ Failed checks ($FAILED_CHECKS):"
+    sed 's/^/  - /' "$FAIL_FILE"
     echo ""
 fi
 

@@ -50,7 +50,7 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 
 module="$(awk 'NR==1 {print $2}' go.mod 2>/dev/null || true)"
-if [[ "$module" != "github.com/peiman/ckeletin-go" && "${CKELETIN_RELEASE_ALLOW_BRANCH:-}" != "1" ]]; then
+if [[ "$module" != "github.com/peiman/ckeletin-go" ]]; then
 	echo "Only the ckeletin-go repository releases the framework." >&2
 	exit 1
 fi
@@ -83,6 +83,16 @@ esac
 next="${major}.${minor}.${patch}"
 today="$(date -u +%Y-%m-%d)"
 
+# Check the actual release files. Restore only our two edits if preparation
+# or verification fails, before any commit or tag exists.
+backup=$(mktemp -d)
+cp .ckeletin/VERSION .ckeletin/CHANGELOG.md "$backup/"
+restore() {
+    cp "$backup/VERSION" "$backup/CHANGELOG.md" .ckeletin/
+    rm -rf "$backup"
+}
+trap restore EXIT
+
 python3 - "$next" "$today" <<'PY'
 import pathlib, sys
 version, today = sys.argv[1], sys.argv[2]
@@ -107,6 +117,10 @@ with path.open("w", encoding="utf-8", newline="\n") as handle:
 PY
 
 printf '%s\n' "$next" > .ckeletin/VERSION
+
+CKELETIN_REQUIRE_REFERENCE=1 task conform
+trap - EXIT
+rm -rf "$backup"
 
 git add .ckeletin/VERSION .ckeletin/CHANGELOG.md
 git commit -m "chore: release framework v${next}"

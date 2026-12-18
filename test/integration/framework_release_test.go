@@ -35,9 +35,32 @@ func TestReleaseFramework_WritesVersionAndTag(t *testing.T) {
 		require.NoError(t, gitCmd(dir, "branch", "-M", "main").Run())
 	}
 
-	cmd := exec.Command("bash", filepath.Join(repoRoot(t), "scripts", "release-framework.sh"), "--bump", "patch")
-	cmd.Dir = dir
-	cmd.Env = append(hermeticGitEnv(), "CKELETIN_RELEASE_ALLOW_BRANCH=1")
+	// Keep this fixture offline. Exercise the real version preparation, tag
+	// and commit logic with a controlled task result for the release gate.
+	script := filepath.Join(repoRoot(t), "scripts", "release-framework.sh")
+	runRelease := func(verdict string) *exec.Cmd {
+		cmd := exec.Command("bash", "-c", `
+            task() {
+                [[ "$*" == "conform" && "$CKELETIN_REQUIRE_REFERENCE" == 1 ]] || return 42
+                echo "checked $(cat .ckeletin/VERSION)"
+                return "$VERDICT"
+            }
+            source "$1" --bump patch
+        `, "release", script)
+		cmd.Dir = dir
+		cmd.Env = append(hermeticGitEnv(), "VERDICT="+verdict)
+		return cmd
+	}
+	blocked, err := runRelease("1").CombinedOutput()
+	require.Error(t, err, string(blocked))
+	require.Contains(t, string(blocked), "checked 0.2.19")
+	status, err := gitCmd(dir, "status", "--porcelain").Output()
+	require.NoError(t, err)
+	require.Empty(t, status)
+	tags, err := gitCmd(dir, "tag", "--list").Output()
+	require.NoError(t, err)
+	require.Empty(t, tags)
+	cmd := runRelease("0")
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 

@@ -33,4 +33,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Install Semgrep for the framework release gate
+        run: |
+          pipx install semgrep==1.161.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - uses: peiman/ckeletin/.github/actions/consumer@35521a5d7000b14365cf28e2c6369e01d9588793

@@ -268,30 +268,18 @@ requirements:
     status: declared
     enforcement_level: ci
     evidence: >
-      .github/workflows/ci.yml defines a CKSPEC Conformance job that
-      runs task conform; the release job declares
-      needs: [test-matrix, build, conformance], so no release can
-      publish while conformance fails. The gate declares its SUBJECT
-      (CKSPEC-ENF-009 v0.9.0): conform.sh runs the full check in the
-      ckeletin-go reference repo, but in a derived project (go.mod module
-      is not the reference) it announces "subject: derived project ... no
-      implementation-conformance to verify ... no-op by design" and exits 0
-      — so an inherited gate neither blocks the derived project's release
-      nor silently passes as proven conformance. A scheduled run opens a
-      deduplicated drift issue. Verified end-to-end via workflow_dispatch
-      with the conformance job green, and by the subject-gate no-op subtest
-      in test/integration/scaffold_init_test.go.
+      The release job in .github/workflows/ci.yml needs conformance.
+      The reusable workflow and scripts/release-framework.sh require the
+      reference module and a live manifest. The framework tag is created
+      only after the prepared version passes task conform. Derived projects
+      announce their no-op separately.
     checks:
       - "grep -q 'CKSPEC Conformance' .github/workflows/ci.yml"
       - "grep -qE 'needs:.*conformance' .github/workflows/ci.yml"
       - "grep -q 'subject: derived project' .ckeletin/scripts/conform.sh"
-    violation_tests: []
-    violation_evidence: >
-      Enforcement is CI-structural — a job dependency in the release
-      pipeline that a unit test cannot exercise. Proof is the workflow
-      itself: the release job's needs: list includes conformance, so
-      the release will not run while the conformance job fails.
-      File: .github/workflows/ci.yml (conformance job + release needs).
+      - "go test -count=1 -run '^TestReleaseFramework_WritesVersionAndTag$' ./test/integration"
+    violation_tests:
+      - "test/integration/framework_release_test.go::TestReleaseFramework_WritesVersionAndTag"
 
   CKSPEC-ENF-010:
     title: "Published machine-readable conformance report"
