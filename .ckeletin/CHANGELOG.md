@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- A reference release cannot accept a derived project's no-op or a cached spec when the live manifest is unavailable.
+
 - Conformance reports flag missing checks and missing violation tests for enforcement claims. They prompt review of whether stronger enforcement is feasible and treat structural and compile-time enforcement as equally strong.
 
 - New applications start with their own README and agent guide. Framework release tasks, upstream benchmarks, the plugin proposal and reference-only CI setup stay out of the generated project.

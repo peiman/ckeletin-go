@@ -88,4 +88,6 @@ jobs:
         shell: bash
 
       - name: Run CKSPEC conformance against the latest spec (ENF-009 gate)
+        env:
+          CKELETIN_REQUIRE_REFERENCE: "1"
         run: task conform
