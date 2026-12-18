@@ -37,6 +37,17 @@ func main() {
 			if name != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "vendor") {
 				return filepath.SkipDir
 			}
+			if name != "." {
+				for _, marker := range []string{".git", "go.mod"} {
+					_, err := os.Lstat(filepath.Join(name, marker))
+					if err == nil {
+						return filepath.SkipDir
+					}
+					if !os.IsNotExist(err) {
+						return err
+					}
+				}
+			}
 			return nil
 		}
 		if filepath.Ext(name) != ".go" || name == "main.go" || name == "main_test.go" {

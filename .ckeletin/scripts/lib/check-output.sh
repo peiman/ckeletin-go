@@ -178,23 +178,31 @@ classify_govulncheck() {
 #     built-in default ignores and lose more than it adds
 # The contract for all of them is pinned by
 # test/integration/scanner_exclusion_test.go.
-CKELETIN_SCAN_EXCLUDED_DIRS=(
-    ".claude/worktrees"
+# Traverse only owned directories. A preliminary find for go.mod would
+# itself descend into the worktrees we want to leave alone.
+ckeletin_go_files() (
+    shopt -s dotglob nullglob
+    walk_go() {
+        local dir=$1 entry
+        if [[ "$dir" != . && ( -e "$dir/.git" || -f "$dir/go.mod" ) ]]; then
+            return 0
+        fi
+        if [[ ! -r "$dir" || ! -x "$dir" ]]; then
+            echo "Cannot scan $dir" >&2
+            return 1
+        fi
+        for entry in "$dir"/*; do
+            [[ -L "$entry" ]] && continue
+            if [[ -d "$entry" ]]; then
+                case "$entry" in
+                    */.git|*/vendor|*/.claude/worktrees) continue ;;
+                esac
+                walk_go "$entry" || return 1
+            elif [[ "$entry" == *.go && -f "$entry" ]]; then
+                printf '%s\n' "$entry"
+            fi
+        done
+        return 0
+    }
+    walk_go .
 )
-
-# ckeletin_go_files: print Go files under a root (default .), pruning
-# CKELETIN_SCAN_EXCLUDED_DIRS and any directory that carries its own
-# go.mod (a nested module — e.g. another worktree's checkout — is never
-# part of this module's scan surface).
-ckeletin_go_files() {
-    local root="${1:-.}"
-    local prunes=()
-    local d
-    for d in "${CKELETIN_SCAN_EXCLUDED_DIRS[@]}"; do
-        prunes+=(-path "${root}/${d}" -prune -o)
-    done
-    while IFS= read -r d; do
-        prunes+=(-path "$d" -prune -o)
-    done < <(find "$root" -mindepth 2 -name go.mod -exec dirname {} \; 2>/dev/null)
-    find "$root" "${prunes[@]}" -type f -name '*.go' -print 2>/dev/null
-}

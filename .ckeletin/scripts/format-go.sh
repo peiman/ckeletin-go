@@ -20,9 +20,10 @@ if [ ${#FILES[@]} -eq 0 ]; then
     # goimports/gofmt given "." descend into EVERYTHING, including other
     # worktrees' checkouts under .claude/worktrees/ — enumerate the tree
     # ourselves with the shared exclusions instead
+    paths=$(ckeletin_go_files)
     while IFS= read -r f; do
-        FILES+=("$f")
-    done < <(ckeletin_go_files .)
+        [[ -z "$f" ]] || FILES+=("$f")
+    done <<< "$paths"
     if [ ${#FILES[@]} -eq 0 ]; then
         echo "No Go files to format"
         exit 0

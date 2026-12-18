@@ -111,3 +111,44 @@ func TestValidateLayeringPinsGoArchLint(t *testing.T) {
 	assert.Contains(t, text, "github.com/fe3dback/go-arch-lint@v1.18.0")
 	assert.NotContains(t, text, "go-arch-lint@latest")
 }
+
+// TestNestedSourceBoundaries puts foreign code next to real project sources.
+func TestNestedSourceBoundaries(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) {
+		path := filepath.Join(root, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(text), 0o644))
+	}
+	run := func(script string, args ...string) (string, error) {
+		path := filepath.Join(scannerProjectRoot(t), ".ckeletin", "scripts", script)
+		cmd := exec.Command("bash", append([]string{path}, args...)...)
+		cmd.Dir = root
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	write("go.mod", "module example.org/demo\n\ngo 1.26\n")
+	write("main.go", "package main\n\nfunc main() {}\n")
+	for _, marker := range []string{"repo/.git/HEAD", "linked/.git", "module/go.mod", "vendor/dep/LICENSE"} {
+		write(marker, "foreign\n")
+	}
+	for _, dir := range []string{"repo", "linked", "module", "vendor/dep"} {
+		write(dir+"/broken.go", "package !\n")
+		write("cmd/"+dir+"/devcopy.go", "package cmd\n")
+	}
+	write("cmd/repo/.git/HEAD", "foreign\n")
+	write("cmd/linked/.git", "gitdir: ../metadata\n")
+	write("cmd/module/go.mod", "module example.org/nested\n")
+	for _, script := range []string{"validate-package-organization.sh", "validate-dev-build-tags.sh", "format-go.sh"} {
+		out, err := run(script, "check")
+		assert.NoError(t, err, "%s: %s", script, out)
+	}
+	write("unowned.go", "package main\n")
+	out, err := run("validate-package-organization.sh")
+	require.Error(t, err)
+	assert.Contains(t, out, "unowned.go: outside designated Go directories")
+	write("cmd/devowned.go", "package cmd\n")
+	out, err = run("validate-dev-build-tags.sh")
+	require.Error(t, err)
+	assert.Contains(t, out, "devowned.go")
+}
