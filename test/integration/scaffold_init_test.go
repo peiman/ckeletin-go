@@ -114,6 +114,30 @@ func TestScaffoldInit(t *testing.T) {
 		t.Logf("task init output:\n%s", string(output))
 	}
 
+	t.Run("consumer artifacts", func(t *testing.T) {
+		read := func(name string) string {
+			data, err := os.ReadFile(filepath.Join(tmpDir, name))
+			require.NoError(t, err)
+			return string(data)
+		}
+		assert.True(t, strings.HasPrefix(read("README.md"), "# "+testName+"\n"))
+		assert.Contains(t, read("AGENTS.md"), testName+" is a Go CLI application")
+		assert.NotContains(t, read("docs/adr/README.md"), "100-plugin-architecture")
+		assert.Contains(t, read("docs/framework-updates.md"), "github.com/peiman/ckeletin-go")
+		for _, name := range []string{"release:framework:", "generate:conformance-report:"} {
+			assert.NotContains(t, read("Taskfile.yml"), name)
+		}
+		for _, name := range []string{"docs/adr/100-plugin-architecture.md", "docs/benchmarks.md",
+			"SHOWCASE.md", "conformance-report.json", "conformance-mapping.yaml",
+			".github/workflows/conformance.yml", "logo/ckeletin-go-banner.png"} {
+			assert.NoFileExists(t, filepath.Join(tmpDir, name))
+		}
+		workflow := read(".github/workflows/reusable-conformance.yml")
+		assert.Contains(t, workflow, "derived project")
+		assert.NotContains(t, workflow, "task setup")
+		assert.Contains(t, read(".github/workflows/ci.yml"), "test-matrix, build, conformance")
+	})
+
 	// Verify: go.mod contains new module path
 	t.Run("go.mod updated", func(t *testing.T) {
 		goModPath := filepath.Join(tmpDir, "go.mod")

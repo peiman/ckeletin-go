@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- New applications start with their own README and agent guide. Framework release tasks, upstream benchmarks, the plugin proposal and reference-only CI setup stay out of the generated project.
+
 - Leave nested repositories, linked worktrees, modules and vendor trees out of formatting, command validation and package checks.
 
 - Update checks follow the upstream default branch. The JSON update result distinguishes keeping a replacement from committing it and reports the installed version on a stop.
