@@ -500,6 +500,9 @@ func TestRemoveFrameworkOnlyArtifacts(t *testing.T) {
 		tmpDir := t.TempDir()
 
 		// Create framework-only artifacts
+		manifest := filepath.Join(tmpDir, "conformance", "requirements.json")
+		require.NoError(t, os.MkdirAll(filepath.Dir(manifest), 0750))
+		require.NoError(t, os.WriteFile(manifest, []byte("{}"), 0600))
 		conformDir := filepath.Join(tmpDir, "test", "conformance")
 		require.NoError(t, os.MkdirAll(conformDir, 0750))
 		require.NoError(t, os.WriteFile(
@@ -532,6 +535,7 @@ func TestRemoveFrameworkOnlyArtifacts(t *testing.T) {
 		assert.NoError(t, err)
 
 		// Framework artifacts removed
+		assert.NoFileExists(t, manifest)
 		_, err = os.Stat(filepath.Join(tmpDir, "test", "conformance"))
 		assert.True(t, os.IsNotExist(err), "test/conformance/ should be removed")
 

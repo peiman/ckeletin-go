@@ -128,7 +128,7 @@ func TestScaffoldInit(t *testing.T) {
 			assert.NotContains(t, read("Taskfile.yml"), name)
 		}
 		for _, name := range []string{"docs/adr/100-plugin-architecture.md", "docs/benchmarks.md",
-			"SHOWCASE.md", "conformance-report.json", "conformance-mapping.yaml",
+			"SHOWCASE.md", "conformance-report.json", "conformance-mapping.yaml", "conformance/requirements.json",
 			".github/workflows/conformance.yml", "logo/ckeletin-go-banner.png"} {
 			assert.NoFileExists(t, filepath.Join(tmpDir, name))
 		}

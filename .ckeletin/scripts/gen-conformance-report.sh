@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Generate the machine-readable conformance report for ckeletin-go.
 #
+# Check against the committed target spec before writing any stdout (ENF-005).
+# The separate release gate also requires the latest published spec.
 # Emits a DETERMINISTIC JSON projection of conformance-mapping.yaml to stdout:
 # header (implementation, spec_version), summary totals, and per-requirement
 # {status, enforcement_level, evidence, checks, violation_tests,
@@ -47,9 +49,37 @@ yq -o=json '
 ' "$MAPPING_FILE" |
     python3 -c '
 import json
+import re
 import sys
 
 report = json.load(sys.stdin)
+path = "conformance/requirements.json"
+try:
+    with open(path, encoding="utf-8") as source:
+        spec = json.load(source)
+    version = spec["spec_version"]
+    digest = spec["content_sha256"]
+    ids = [row["id"] for row in spec["requirements"]]
+    if (not version or not re.fullmatch("[0-9a-f]{64}", digest)
+            or not ids or not all(isinstance(key, str) and key.strip() for key in ids)
+            or len(ids) != len(set(ids))):
+        raise ValueError("invalid version, digest or requirement IDs")
+except (OSError, KeyError, TypeError, ValueError) as error:
+    sys.exit(f"Cannot validate {path}: {error}")
+
+if (report["spec_version"], report["spec_sha256"]) != (version, digest):
+    sys.exit(f"Mapping version or digest differs from {path}")
+expected = set(ids)
+actual = set(report["requirements"] or {})
+missing = sorted(expected - actual)
+extra = sorted(actual - expected)
+if missing or extra:
+    if missing:
+        print("Unmapped requirements:", ", ".join(missing), file=sys.stderr)
+    if extra:
+        print("Unknown requirements:", ", ".join(extra), file=sys.stderr)
+    sys.exit(1)
+
 report["feedback"] = []
 for key, claim in sorted(report["requirements"].items()):
     level = claim["enforcement_level"]

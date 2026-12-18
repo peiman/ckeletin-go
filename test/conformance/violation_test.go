@@ -588,7 +588,7 @@ func gateFixture(t *testing.T) string {
 	t.Helper()
 	requireCacheUnchanged(t)
 	dir := t.TempDir()
-	for _, file := range []string{"go.mod", "conformance-mapping.yaml", "conformance-report.json", ".ckeletin/scripts/gen-conformance-report.sh"} {
+	for _, file := range []string{"go.mod", "conformance/requirements.json", "conformance-mapping.yaml", "conformance-report.json", ".ckeletin/scripts/gen-conformance-report.sh"} {
 		src, err := os.ReadFile(filepath.Join(projectRoot(t), file))
 		require.NoError(t, err)
 		dst := filepath.Join(dir, file)
@@ -598,41 +598,30 @@ func gateFixture(t *testing.T) string {
 	return dir
 }
 
-// Use the original mapping as the baseline for each isolated mutation.
-func fixtureManifest(t *testing.T) string {
-	t.Helper()
-	data, code := runCheck(t, "yq", "-o=json", "-I=0",
-		`{"spec_version":.spec_version,"content_sha256":.spec_sha256,"requirements":[.requirements | keys | .[] | {"id": .}]}`, "conformance-mapping.yaml")
-	require.Zero(t, code, data)
-	return data
-}
-
+// Keep the spec independent of the mapping under test.
 func checkAgainstFixture(t *testing.T, dir string) (string, int) {
 	t.Helper()
-	return runCheck(t, "bash", "-c", `cd "$3" || exit 1; manifest=$2; curl() { printf '%s' "$manifest"; }; source "$1"`,
-		"fixture", filepath.ToSlash(scriptPath(t, "conform.sh")), fixtureManifest(t), filepath.ToSlash(dir))
+	return runCheck(t, "bash", "-c", `cd "$2" || exit 1; curl() { cat conformance/requirements.json; }; source "$1"`,
+		"fixture", filepath.ToSlash(scriptPath(t, "conform.sh")), filepath.ToSlash(dir))
 }
 
 // ---------------------------------------------------------------------------
 // CKSPEC-ENF-005: Conformance mapping completeness
-// Enforcement: task conform validates every requirement ID from the spec's
-// requirements.json is present in the mapping (count is machine-derived, not
-// hand-maintained — see the ENF-008 drift guard)
-// Violation: mapping file missing a requirement
-// ---------------------------------------------------------------------------
-
+// Both the generator and the live gate must reject a missing ID.
 func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
 	root := gateFixture(t)
-	mappingPath := filepath.Join(root, "conformance-mapping.yaml")
+	cmd := exec.Command("yq", "-i", `del(.requirements["CKSPEC-CL-007"])`, "conformance-mapping.yaml")
+	cmd.Dir = root
+	require.NoError(t, cmd.Run())
 
-	original, err := os.ReadFile(mappingPath)
-	require.NoError(t, err)
-
-	// Remove a requirement from the mapping
-	violated := strings.Replace(string(original),
-		"  CKSPEC-CL-007:", "  # REMOVED-FOR-TEST:", 1)
-	err = os.WriteFile(mappingPath, []byte(violated), 0644)
-	require.NoError(t, err)
+	gen := exec.Command("bash", ".ckeletin/scripts/gen-conformance-report.sh")
+	gen.Dir = root
+	var diagnostic bytes.Buffer
+	gen.Stderr = &diagnostic
+	published, err := gen.Output()
+	require.Error(t, err, "the generator accepted an incomplete mapping")
+	assert.Empty(t, published)
+	assert.Contains(t, diagnostic.String(), "CKSPEC-CL-007")
 
 	output, exitCode := checkAgainstFixture(t, root)
 	assert.NotEqual(t, 0, exitCode,
@@ -642,6 +631,31 @@ func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// The target manifest must be trustworthy even when the mapping is unchanged.
+func TestGeneratorRequiresTargetManifest(t *testing.T) {
+	for _, tc := range []struct{ field, expression, diagnostic string }{
+		{"version", `.spec_version = "0.0.0"`, "version or digest"},
+		{"digest", `.content_sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`, "version or digest"},
+		{"duplicate", `.requirements += [.requirements[0]]`, "requirement IDs"},
+		{"extra mapping", `del(.requirements[0])`, "Unknown requirements"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			root := gateFixture(t)
+			edit := exec.Command("yq", "-o=json", "-i", tc.expression, "conformance/requirements.json")
+			edit.Dir = root
+			require.NoError(t, edit.Run())
+			gen := exec.Command("bash", ".ckeletin/scripts/gen-conformance-report.sh")
+			gen.Dir = root
+			var diagnostic bytes.Buffer
+			gen.Stderr = &diagnostic
+			data, err := gen.Output()
+			require.Error(t, err)
+			assert.Empty(t, data)
+			assert.Contains(t, diagnostic.String(), tc.diagnostic)
+		})
+	}
+}
+
 // CKSPEC-ENF-006: Violation tests for enforcement claims
 // Exercise the real gate without recursively running the repository checks.
 func TestViolation_ENF006_MissingViolationTestFlagged(t *testing.T) {
@@ -651,22 +665,30 @@ func TestViolation_ENF006_MissingViolationTestFlagged(t *testing.T) {
 // ---------------------------------------------------------------------------
 // CKSPEC-ENF-007: Automatic feedback signals
 func TestViolation_ENF007_FeedbackSignalsProduced(t *testing.T) {
-	mapping := filepath.Join(t.TempDir(), "mapping.yaml")
-	require.NoError(t, os.WriteFile(mapping, []byte(`requirements:
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "conformance"), 0700))
+	manifest := `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"A"},{"id":"B"},{"id":"C"},{"id":"D"}]}`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "conformance", "requirements.json"), []byte(manifest), 0600))
+	mapping := filepath.Join(dir, "mapping.yaml")
+	require.NoError(t, os.WriteFile(mapping, []byte(`spec_version: "1.0.0"
+spec_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+requirements:
   A: {enforcement_level: script, violation_evidence: design.md}
   B: {enforcement_level: structural, checks: [check], violation_tests: [test]}
   C: {enforcement_level: compile-time, checks: [check], violation_tests: [test]}
   D: {enforcement_level: honor-system, checks: [check]}
 `), 0600))
-	data, code := runCheck(t, "bash", ".ckeletin/scripts/gen-conformance-report.sh", mapping)
-	require.Zero(t, code, data)
+	cmd := exec.Command("bash", filepath.ToSlash(scriptPath(t, "gen-conformance-report.sh")), "mapping.yaml")
+	cmd.Dir = dir
+	data, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(data))
 	var report struct {
 		Feedback []struct {
 			ID      string
 			Signals []string
 		}
 	}
-	require.NoError(t, json.Unmarshal([]byte(data), &report))
+	require.NoError(t, json.Unmarshal(data, &report))
 	require.Len(t, report.Feedback, 2)
 	assert.Equal(t, "A", report.Feedback[0].ID)
 	assert.Equal(t, []string{"missing-check", "review-enforcement", "missing-violation-test"}, report.Feedback[0].Signals)

@@ -96,7 +96,10 @@ func checkDeclaration(t *testing.T, version, status, proof string, ok bool) {
 	// Init replaces this literal together with the reference module in the script.
 	write("go.mod", "module github.com/peiman/ckeletin-go\n")
 	// The fixture must not depend on PATH winning over Windows' curl.exe.
-	write("spec.json", `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"CKSPEC-OUT-002"}]}`)
+	manifest := `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"CKSPEC-OUT-002"}]}`
+	write("spec.json", manifest)
+	// An older mapping may match its own target but must still fail the live check.
+	write("conformance/requirements.json", strings.Replace(manifest, "1.0.0", version, 1))
 	generator := ".ckeletin/scripts/gen-conformance-report.sh"
 	body, err := os.ReadFile(filepath.Join(root, generator))
 	require.NoError(t, err)

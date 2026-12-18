@@ -42,6 +42,7 @@ func removeFrameworkOnlyArtifacts(projectRoot string) error {
 	artifacts := []string{
 		".github/workflows/consumer.yml",
 		"test/conformance",
+		"conformance/requirements.json",
 		"conformance-mapping.yaml",
 		"conformance-report.json",
 		"SHOWCASE.md",
