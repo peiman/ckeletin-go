@@ -223,10 +223,9 @@ requirements:
     status: declared
     enforcement_level: script
     evidence: >
-      task conform automatically reports feedback signals when a
-      requirement's enforcement_level is above honor-system without a
-      violation test or violation evidence. Signals are structural, not
-      volitional.
+      The published report and task conform flag absent checks, prompt
+      review below structural or compile-time enforcement and identify
+      missing violation tests for claims above honor-system.
     checks:
       - "go test -tags conformance ./test/conformance -run '^TestViolation_ENF007_FeedbackSignalsProduced$'"
     violation_tests:

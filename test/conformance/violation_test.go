@@ -650,9 +650,29 @@ func TestViolation_ENF006_MissingViolationTestFlagged(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // CKSPEC-ENF-007: Automatic feedback signals
-// Enforcement: conform.sh reports missing violation tests
-// A blank explanation must trigger feedback as well as a failed check.
 func TestViolation_ENF007_FeedbackSignalsProduced(t *testing.T) {
+	mapping := filepath.Join(t.TempDir(), "mapping.yaml")
+	require.NoError(t, os.WriteFile(mapping, []byte(`requirements:
+  A: {enforcement_level: script, violation_evidence: design.md}
+  B: {enforcement_level: structural, checks: [check], violation_tests: [test]}
+  C: {enforcement_level: compile-time, checks: [check], violation_tests: [test]}
+  D: {enforcement_level: honor-system, checks: [check]}
+`), 0600))
+	data, code := runCheck(t, "bash", ".ckeletin/scripts/gen-conformance-report.sh", mapping)
+	require.Zero(t, code, data)
+	var report struct {
+		Feedback []struct {
+			ID      string
+			Signals []string
+		}
+	}
+	require.NoError(t, json.Unmarshal([]byte(data), &report))
+	require.Len(t, report.Feedback, 2)
+	assert.Equal(t, "A", report.Feedback[0].ID)
+	assert.Equal(t, []string{"missing-check", "review-enforcement", "missing-violation-test"}, report.Feedback[0].Signals)
+	assert.Equal(t, "D", report.Feedback[1].ID)
+	assert.Equal(t, []string{"review-enforcement"}, report.Feedback[1].Signals)
+
 	checkDeclaration(t, "1.0.0", "declared", "'   '", false)
 }
 

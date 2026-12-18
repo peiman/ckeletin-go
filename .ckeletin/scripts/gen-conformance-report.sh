@@ -45,4 +45,25 @@ yq -o=json '
   }))
 }
 ' "$MAPPING_FILE" |
-    python3 -c 'import json, sys; json.dump(json.load(sys.stdin), sys.stdout, indent=2, sort_keys=True, ensure_ascii=True); sys.stdout.write("\n")'
+    python3 -c '
+import json
+import sys
+
+report = json.load(sys.stdin)
+report["feedback"] = []
+for key, claim in sorted(report["requirements"].items()):
+    level = claim["enforcement_level"]
+    reasons = {}
+    if not any(item.strip() for item in claim["checks"]):
+        reasons["missing-check"] = "no automated check is named"
+    # ENF-002 leaves feasibility to review. Structural is equally strong.
+    if level not in ("compile-time", "structural"):
+        reasons["review-enforcement"] = f"review whether stronger enforcement than {level} is feasible"
+    if level != "honor-system" and not any(item.strip() for item in claim["violation_tests"]):
+        reasons["missing-violation-test"] = "no violation test is named"
+    if reasons:
+        report["feedback"].append({"id": key, "signals": list(reasons), "reason": "; ".join(reasons.values())})
+
+json.dump(report, sys.stdout, indent=2, sort_keys=True, ensure_ascii=True)
+print()
+'
