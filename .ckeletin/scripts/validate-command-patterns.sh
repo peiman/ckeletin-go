@@ -87,9 +87,19 @@ marker_has_justification() {
 check_header "Validating ADR-001: Ultra-thin command pattern"
 
 # Get all command files (exclude framework files, tests, and helper files)
-COMMAND_FILES=$(find cmd -name "*.go" -not -name "*_test.go" -not -name "root.go" -not -name "flags.go" -not -name "helpers.go" -not -name "*_helpers.go" -not -name "template*.go")
+paths=$(ckeletin_go_files)
+has_metadata() {
+    local file
+    while IFS= read -r file; do
+        [[ "$file" == "./$1/"* && "${file##*/}" == "${2}_config.go" ]] && return 0
+    done <<< "$paths"
+    return 1
+}
 
-for cmd_file in $COMMAND_FILES; do
+while IFS= read -r cmd_file; do
+    [[ "$cmd_file" == ./cmd/* ]] || continue
+    cmd_file=${cmd_file#./}
+    case "${cmd_file##*/}" in *_test.go|root.go|flags.go|helpers.go|*_helpers.go|template*.go) continue ;; esac
     cmd_name=$(basename "$cmd_file" .go)
 
     # Whitelisted files skip the pattern checks, but the marker itself must
@@ -162,15 +172,15 @@ for cmd_file in $COMMAND_FILES; do
     # Check 3: Command metadata exists (check both project and framework locations)
     # For subcommands like note_get.go, also check parent config (note_config.go)
     metadata_found=false
-    if find internal/config/commands -name "${cmd_name}_config.go" 2>/dev/null | grep -q .; then
+    if has_metadata internal/config/commands "$cmd_name"; then
         metadata_found=true
-    elif find .ckeletin/pkg/config/commands -name "${cmd_name}_config.go" 2>/dev/null | grep -q .; then
+    elif has_metadata .ckeletin/pkg/config/commands "$cmd_name"; then
         metadata_found=true
     else
         # Check parent config: note_get -> note
         parent_name="${cmd_name%%_*}"
         if [ "$parent_name" != "$cmd_name" ]; then
-            if find internal/config/commands -name "${parent_name}_config.go" 2>/dev/null | grep -q .; then
+            if has_metadata internal/config/commands "$parent_name"; then
                 metadata_found=true
             fi
         fi
@@ -202,7 +212,7 @@ for cmd_file in $COMMAND_FILES; do
         ERROR_DETAILS+="$cmd_name: Possible business logic in command file (should be in internal/$cmd_name/)"$'\n'
         ((++WARNINGS))
     fi
-done
+done <<< "$paths"
 
 # The adoption ratchet: write the baseline, or fail on stale entries so the
 # list only shrinks.

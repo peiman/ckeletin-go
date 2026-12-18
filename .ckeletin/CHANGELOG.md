@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Leave nested repositories, linked worktrees, modules and vendor trees out of formatting, command validation and package checks.
+
 - Update checks follow the upstream default branch. The JSON update result distinguishes keeping a replacement from committing it and reports the installed version on a stop.
 
 - Updates, dry runs and compatibility checks now follow the upstream default branch even when an older `main` branch still exists.

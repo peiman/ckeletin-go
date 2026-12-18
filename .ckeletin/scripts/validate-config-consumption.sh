@@ -18,10 +18,12 @@ WHITELIST=(
 )
 
 # Find all .go files in cmd/ excluding whitelisted files and test files
-CMD_FILES=$(find cmd -name "*.go" -not -name "*_test.go" -type f)
+paths=$(ckeletin_go_files)
 
 VIOLATIONS=""
-for file in $CMD_FILES; do
+while IFS= read -r file; do
+    [[ "$file" == ./cmd/* && "$file" != *_test.go ]] || continue
+    file=${file#./}
     # Check if file is whitelisted
     IS_WHITELISTED=false
     for whitelist_item in "${WHITELIST[@]}"; do
@@ -43,18 +45,19 @@ for file in $CMD_FILES; do
         VIOLATIONS="$VIOLATIONS\n\n❌ $file:\n$VIPER_CALLS"
         ERRORS=$((ERRORS + 1))
     fi
-done
+done <<< "$paths"
 
 # Check for proper use of getConfigValueWithFlags helper
-COMMAND_FILES=$(find cmd -name "*.go" -not -name "helpers.go" -not -name "root.go" -not -name "flags*.go" -not -name "*_test.go" -type f)
 
 HAS_HELPER_USAGE=false
-for file in $COMMAND_FILES; do
+while IFS= read -r file; do
+    [[ "$file" == ./cmd/* ]] || continue
+    case "${file##*/}" in helpers.go|root.go|flags*.go|*_test.go) continue ;; esac
     if grep -q "getConfigValueWithFlags" "$file"; then
         HAS_HELPER_USAGE=true
         break
     fi
-done
+done <<< "$paths"
 
 # Summary
 if [ $ERRORS -eq 0 ]; then
