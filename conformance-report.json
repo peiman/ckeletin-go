@@ -374,7 +374,7 @@
         "test -f test/integration/scanner_exclusion_test.go"
       ],
       "enforcement_level": "test",
-      "evidence": "ckeletin-go's tree-walking scanners bound their traversal to the project's own sources and do not descend into nested repository or worktree checkouts. The shared exclusion lives in .ckeletin/scripts/lib/check-output.sh (skips .claude/worktrees/ and any directory carrying its own go.mod \u2014 a nested module is never part of this module's walk); the formatter (format-go.sh) shares that exclusion, and the architecture linter (.go-arch-lint.yml) excludes .claude/ as well. Surfaced by #123 (reported by daana-cli): a scanner descended into Claude Code's worktree directory and broke on stale nested module checkouts. Verified by test/integration/scanner_exclusion_test.go (TestScannersExcludeClaudeWorktrees): format check, format fix, layering validation, and \u2014 in CI, where semgrep is present \u2014 the SAST scan each ignore a stale worktree.\n",
+      "evidence": "The formatter and command checks use .ckeletin/scripts/lib/check-output.sh. The package checker in .ckeletin/scripts/package-location.go prunes nested repositories, linked worktrees, Go modules and vendor trees. Regression tests also challenge project-owned files. The architecture linter has a separate .claude exclusion. These cases do not cover every tool.\n",
       "status": "declared",
       "violation_evidence": "Removing the .claude/worktrees exclusion from check-output.sh (or the arch-lint config) lets the scanners descend into nested worktree checkouts again \u2014 the corresponding grep check fails, and TestScannersExcludeClaudeWorktrees fails (a stale worktree's unbuildable code is walked and flagged, or breaks the scan).\n",
       "violation_tests": []
@@ -574,8 +574,8 @@
     }
   },
   "scope": "declarations",
-  "spec_sha256": "95149a5d49ab25fbf0499254c7c070bf703fd5ec1819750b29f596781ff73134",
-  "spec_version": "0.17.0",
+  "spec_sha256": "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956",
+  "spec_version": "0.17.1",
   "summary": {
     "declared": 48,
     "deferred": 0,
