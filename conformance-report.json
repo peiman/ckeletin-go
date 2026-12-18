@@ -1,4 +1,364 @@
 {
+  "feedback": [
+    {
+      "id": "CKSPEC-AGENT-001",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-AGENT-002",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-AGENT-003",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-AGENT-004",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-AGENT-005",
+      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible",
+      "signals": [
+        "missing-check",
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-AGENT-006",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-AGENT-007",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-001",
+      "reason": "review whether stronger enforcement than linter is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-002",
+      "reason": "review whether stronger enforcement than linter is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-003",
+      "reason": "review whether stronger enforcement than linter is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-004",
+      "reason": "review whether stronger enforcement than linter is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-005",
+      "reason": "review whether stronger enforcement than linter is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-006",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ARCH-007",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-001",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-002",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-003",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-004",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-005",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-006",
+      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible",
+      "signals": [
+        "missing-check",
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-CL-007",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-001",
+      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible",
+      "signals": [
+        "missing-check",
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-002",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-003",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-004",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-005",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-006",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-007",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-008",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-009",
+      "reason": "review whether stronger enforcement than ci is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-010",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-ENF-011",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-OUT-001",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-OUT-002",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-OUT-003",
+      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-OUT-004",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-OUT-005",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-OUT-006",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-TEST-001",
+      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible",
+      "signals": [
+        "missing-check",
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-TEST-002",
+      "reason": "review whether stronger enforcement than script is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-TEST-003",
+      "reason": "review whether stronger enforcement than test is feasible",
+      "signals": [
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-TEST-004",
+      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible",
+      "signals": [
+        "missing-check",
+        "review-enforcement"
+      ]
+    },
+    {
+      "id": "CKSPEC-TEST-005",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-UPD-001",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-UPD-002",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-UPD-003",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-UPD-004",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    },
+    {
+      "id": "CKSPEC-UPD-005",
+      "reason": "review whether stronger enforcement than test is feasible; no violation test is named",
+      "signals": [
+        "review-enforcement",
+        "missing-violation-test"
+      ]
+    }
+  ],
   "implementation": "ckeletin-go",
   "requirements": {
     "CKSPEC-AGENT-001": {
@@ -317,7 +677,7 @@
         "go test -tags conformance ./test/conformance -run '^TestViolation_ENF007_FeedbackSignalsProduced$'"
       ],
       "enforcement_level": "script",
-      "evidence": "task conform automatically reports feedback signals when a requirement's enforcement_level is above honor-system without a violation test or violation evidence. Signals are structural, not volitional.\n",
+      "evidence": "The published report and task conform flag absent checks, prompt review below structural or compile-time enforcement and identify missing violation tests for claims above honor-system.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [

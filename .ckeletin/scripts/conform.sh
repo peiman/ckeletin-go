@@ -312,7 +312,6 @@ for req_id in $REQ_IDS; do
 
         if [[ -z "$vtests" && "$vevidence" != "true" ]]; then
             message="$req_id: claims $enforcement but has no violation test or evidence"
-            echo "$message" >> "$FEEDBACK_FILE"
             echo "$message" >> "$FAIL_FILE"
         elif [[ -n "$vtests" ]]; then
             echo "$vtests" | while IFS= read -r vt; do
@@ -366,6 +365,8 @@ WARNING_COUNT=0
 if [[ -s "$WARNING_FILE" ]]; then
     WARNING_COUNT=$(wc -l < "$WARNING_FILE" | tr -d ' ')
 fi
+# Use the same per-requirement feedback as the sync-checked publication.
+yq -p=json -oy -r '.feedback[] | .id + ": " + .reason' "$REPORT_FILE" > "$FEEDBACK_FILE"
 FEEDBACK_COUNT=0
 if [[ -s "$FEEDBACK_FILE" ]]; then
     FEEDBACK_COUNT=$(wc -l < "$FEEDBACK_FILE" | tr -d ' ')
