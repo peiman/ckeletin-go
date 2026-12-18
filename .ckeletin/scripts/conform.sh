@@ -395,15 +395,16 @@ if [[ $WARNING_COUNT -gt 0 ]]; then
     echo ""
 fi
 
-if [[ $FAILED_CHECKS -gt 0 ]]; then
-    echo "❌ Failed checks ($FAILED_CHECKS):"
-    sed 's/^/  - /' "$FAIL_FILE"
-    echo ""
-fi
-
 if [[ $FEEDBACK_COUNT -gt 0 ]]; then
     echo "📋 Feedback signals (ENF-007):"
     sed 's/^/  - /' "$FEEDBACK_FILE"
+    echo ""
+fi
+
+# Keep failures visible in truncated CI logs.
+if [[ $FAILED_CHECKS -gt 0 ]]; then
+    echo "❌ Failed checks ($FAILED_CHECKS):"
+    sed 's/^/  - /' "$FAIL_FILE"
     echo ""
 fi
 

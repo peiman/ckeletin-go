@@ -24,6 +24,10 @@ func TestConsumerAcceptancePR(t *testing.T) {
 	assert.Contains(t, workflow, "needs: native")
 	assert.Contains(t, workflow, "needs.native.result != 'success'")
 	assert.Contains(t, workflow, "consumer: true")
+	// The patch rehearsal runs the full reference gate, including TEST-003.
+	tools, acceptance := strings.Index(workflow, "pipx install semgrep=="), strings.Index(workflow, "uses: peiman/ckeletin/.github/actions/consumer@")
+	require.NotEqual(t, -1, tools)
+	assert.Less(t, tools, acceptance)
 	matrix, err := os.ReadFile(filepath.Join(conformanceRoot(t), ".github", "workflows", "reusable-test-matrix.yml"))
 	require.NoError(t, err)
 	assert.Contains(t, string(matrix), "TestFrameworkLocalDiff_")
