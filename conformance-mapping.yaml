@@ -814,7 +814,7 @@ requirements:
     enforcement_level: test
     evidence: >
       task ckeletin:update replaces only .ckeletin/ from an explicit ref
-      (version=) or from ckeletin-upstream/main. Before that replacement,
+      (version=) or from the upstream default branch. Before that replacement,
       .ckeletin/scripts/framework-local-diff.sh compares the project tree
       with upstream at the commit whose .ckeletin/VERSION equals the version
       the project records. Names the update itself rewrites are not a local
@@ -824,7 +824,8 @@ requirements:
       .ckeletin/. Dry-run prints the difference and changes nothing. The
       compatibility check stops without modifying the tree when a local
       difference exists, and otherwise applies the candidate and restores
-      it. The command prints the framework version before and after
+      it. A configured PREVIEW_TASK must pass on the candidate before
+      replacement. The command prints the framework version before and after
       (v$OLD_VERSION → v$NEW_VERSION). .ckeletin/VERSION is that version.
       version= is a git tag, a pin, not a second version.
     checks:
@@ -844,6 +845,7 @@ requirements:
       TestFrameworkLocalDiff_CompatibilityDoesNotModify are the stop cases.
       TestFrameworkLocalDiff_NameRewritesDoNotStop is the rewrite exclusion.
       TestFrameworkLocalDiff_DiscardExtraFile is the explicit discard.
+      TestFrameworkLocalDiff_ConsumerGate exercises a project veto and recovery.
       .ckeletin/Taskfile.yml calls the guard before git rm and git checkout.
       docs/framework-updates.md describes the same stop.
 

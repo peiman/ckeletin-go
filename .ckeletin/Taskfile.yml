@@ -148,6 +148,8 @@ tasks:
 
   update:
     desc: Update ckeletin framework to latest version (set version=vX.Y.Z to pin, discard_local=1 to discard a committed local framework difference, commit=false to leave the update staged)
+    env:
+      CONSUMER_GATE: '{{.PREVIEW_TASK | default ""}}'
     cmds:
       - |
         set -eo pipefail
@@ -219,6 +221,11 @@ tasks:
         if [ -n "$(git status --porcelain -- go.mod go.sum .go-arch-lint.yml)" ]; then
           echo "Local changes to go.mod, go.sum or .go-arch-lint.yml would be overwritten. Update stopped."
           update_stopped local_project_changes
+        fi
+
+        # Check the resolved commit, even when replacing a committed local edit.
+        if [ -n "$CONSUMER_GATE" ]; then
+          bash .ckeletin/scripts/preview-gate.sh "$CHECKOUT_REF" "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$CONSUMER_GATE" || update_stopped consumer_gate
         fi
 
         NEW_VERSION=unknown
@@ -381,6 +388,8 @@ tasks:
 
   update:check-compatibility:
     desc: Check if framework update is compatible with your code (set version=vX.Y.Z to check a specific version)
+    env:
+      CONSUMER_GATE: '{{.PREVIEW_TASK | default ""}}'
     cmds:
       - |
         set -eo pipefail
@@ -417,57 +426,11 @@ tasks:
           exit 0
         fi
 
-        # Build a copy of the actual working files (including local edits).
-        # Never check out a candidate into the consumer's index or working tree.
-        PREVIEW=$({{._UPDATE_MKTEMP}} -d)
-        trap 'rm -rf "$PREVIEW"' EXIT
-        mkdir "$PREVIEW/project"
-        # Use the system tar on both sides. Task's built-in tar on Windows
-        # misreads extraction options. Propagate errors from either process.
-        bash -eo pipefail -c '
-          tar --exclude="./.git" --exclude="./.ckeletin" -cf - . | (cd "$1" && tar -xf -)
-          git archive "$2" .ckeletin | (cd "$1" && tar -xf -)
-        ' preview "$PREVIEW/project" "$CHECKOUT_REF"
-        cd "$PREVIEW/project"
-
-        # Rewrite imports — require AST rewriter (no sed fallback)
-        if [ ! -f ".ckeletin/scripts/rewrite-imports/main.go" ]; then
-          echo "❌ AST import rewriter not found in fetched framework version."
-          echo "   Cannot safely check compatibility without it."
-          exit 1
-        fi
-        go run ./.ckeletin/scripts/rewrite-imports/ -old "$UPSTREAM_MODULE" -new "$CURRENT_MODULE" -dir .ckeletin
-
-        UPSTREAM_NAME="ckeletin""-go"
-        CURRENT_NAME=$(grep 'BINARY_NAME:' Taskfile.yml | head -1 | awk '{print $2}')
-        if [ -n "$CURRENT_NAME" ] && [ "$CURRENT_NAME" != "$UPSTREAM_NAME" ]; then
-          bash .ckeletin/scripts/rewrite-derived-names.sh \
-            "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$UPSTREAM_NAME" "$CURRENT_NAME" .ckeletin
-        fi
-        go mod tidy
-
-        # Test build (disable set -e so we capture the exit code)
-        echo "🔍 Checking compatibility with framework update ($UPDATE_TARGET)..."
-        set +e
-        BUILD_OUTPUT=$(go build ./... 2>&1)
-        BUILD_RESULT=$?
-        set -e
-
-
-        if [ $BUILD_RESULT -eq 0 ]; then
-          echo "✅ Compatible — safe to update"
-          echo ""
-          echo "Changes available:"
-          echo "$DIFF_STAT"
-          echo ""
-          echo "Run 'task ckeletin:update' to apply"
-        else
-          echo "❌ Incompatible — build errors detected:"
-          echo "$BUILD_OUTPUT"
-          echo ""
-          echo "Review the errors above before running task ckeletin:update"
-          exit 1
-        fi
+        echo "Checking framework update ($UPDATE_TARGET)..."
+        bash .ckeletin/scripts/preview-gate.sh "$CHECKOUT_REF" "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$CONSUMER_GATE"
+        echo "Changes available:"
+        echo "$DIFF_STAT"
+        echo "Run 'task ckeletin:update' to apply"
 
   doctor:
     desc: Check development environment and tool installation

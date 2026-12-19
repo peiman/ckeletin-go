@@ -75,7 +75,22 @@ task ckeletin:update:check-compatibility
 
 The task copies the working files into a temporary directory, extracts the candidate framework there, rewrites imports and derived names, tidies modules and builds the copy. The consumer's index, module files and build outputs stay in place.
 
-Reports either "Compatible — safe to update" or "Incompatible" with the specific build errors.
+By default this reports the result of `go build ./...`. To require a project check too, set `PREVIEW_TASK` under the existing `includes.ckeletin.vars` in your root `Taskfile.yml`. Keep your other variables. For example, to run your own contract tests:
+
+```yaml
+includes:
+  ckeletin:
+    taskfile: .ckeletin/Taskfile.yml
+    vars:
+      PREVIEW_TASK: check-contract
+
+tasks:
+  check-contract:
+    cmds:
+      - go test -count=1 ./internal/contract/...
+```
+
+Choose one project task that runs without Git metadata. It can group several checks. Both a compatibility preview of an incoming change and a real update run that task against the resolved candidate after building the copy. A missing or failing task stops replacement. A dry run only shows differences. Use trusted tasks and candidates. The temporary directory does not isolate a command from external services or absolute paths.
 
 ### Step 3: Apply the Update
 
@@ -170,7 +185,7 @@ The update workflow is designed to be AI-agent-friendly:
 - **`task ckeletin:update`** creates a single revertable commit
 - The entire workflow is deterministic and non-interactive — no prompts, no user input required
 
-An AI agent following the safe update workflow (dry-run → check-compatibility → update) can keep the framework current without human intervention. The build verification step catches breaking changes automatically.
+An AI agent following the safe update workflow (dry-run → check-compatibility → update) can keep the framework current without human intervention. The result covers the build and the project task you selected.
 
 When the framework updates, the AI agent configuration stack (`AGENTS.md` patterns, validation scripts, enforcement rules) improves with it — making the agent more effective over time.
 

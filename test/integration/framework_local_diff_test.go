@@ -111,7 +111,7 @@ func setupFrameworkFixture(t *testing.T, tasks bool) (upstream, downstream strin
 		require.NoError(t, os.WriteFile(filepath.Join(ckeletin, "pkg", "example.go"), []byte("package example\n"), 0o644))
 	}
 	if tasks {
-		for _, name := range []string{"Taskfile.yml", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
+		for _, name := range []string{"Taskfile.yml", "scripts/preview-gate.sh", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
 			b, err := os.ReadFile(filepath.Join(localDiffRoot(t), ".ckeletin", name))
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(filepath.Join(ckeletin, name), b, 0o644))
@@ -457,22 +457,28 @@ func TestFrameworkLocalDiff_TaskfileCallsGuardBeforeCheckout(t *testing.T) {
 	assert.Less(t, strings.Index(update, "git rm -r"), strings.Index(update, "git checkout"),
 		"update must remove the local tree before checkout so extra files do not survive")
 	// Task's built-in mktemp can return a Unix-only /tmp on Windows. The
-	// guard, preview and build must all share native absolute paths.
+	// guard and build need native paths. The preview runs entirely in bash.
 	for _, section := range []string{update, compat} {
 		assert.NotContains(t, section, "$(mktemp")
 	}
 	assert.Equal(t, 2, strings.Count(update, "{{._UPDATE_MKTEMP}}"))
-	assert.Contains(t, compat, "{{._UPDATE_MKTEMP}} -d")
+	preview := "scripts/preview-gate.sh"
+	assert.Contains(t, compat, preview)
+	assert.Contains(t, update, preview)
+	assert.Less(t, strings.Index(update, preview), strings.Index(update, "git rm -r"))
+	body, err = os.ReadFile(filepath.Join(localDiffRoot(t), ".ckeletin", preview))
+	require.NoError(t, err)
+	script := string(body)
 	// The native Task tar treats -C as an input file on Windows.
-	assert.Contains(t, compat, "bash -eo pipefail -c")
-	assert.NotContains(t, compat, "tar -xf - -C")
+	assert.Contains(t, script, "set -euo pipefail")
+	assert.NotContains(t, script, "tar -xf - -C")
 	assert.Contains(t, update, "discard_local")
 	assert.Contains(t, update, `"discarded":%s`)
 	assert.NotContains(t, dry, "git checkout")
 	assert.Less(t, strings.Index(dry, guard), strings.Index(dry, "git diff --stat"),
 		"dry-run still shows the incoming upstream diff after the guard")
 	assert.NotContains(t, compat, "git checkout")
-	assert.Less(t, strings.Index(compat, guard), strings.Index(compat, "git archive"))
+	assert.Less(t, strings.Index(compat, guard), strings.Index(compat, preview))
 }
 
 func taskSection(text, start, end string) string {
@@ -745,4 +751,59 @@ func TestFrameworkLocalDiff_ArchLintPermissions(t *testing.T) {
 			assert.True(t, os.SameFile(first, run()), "replay must leave the original file in place")
 		})
 	}
+}
+
+func TestFrameworkLocalDiff_ConsumerGate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	upstream, dir := setupFrameworkFixture(t, true)
+	advanceUpstreamVersion(t, upstream, "0.3.0")
+	write := func(name, text string) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644))
+	}
+	write("Taskfile.yml", `version: '3'
+vars:
+  BINARY_NAME: down
+includes:
+  ckeletin:
+    taskfile: .ckeletin/Taskfile.yml
+    vars:
+      PREVIEW_TASK: check-contract
+tasks:
+  check-contract:
+    cmds:
+      - |
+        grep -q '0.3.0' .ckeletin/VERSION || exit 2
+        echo disposable > gate-output
+        grep -q 'accept' policy || { echo "consumer veto"; exit 1; }
+        echo "consumer accepted"
+`)
+	write("policy", "reject")
+	before := gitPorcelain(t, dir)
+	for _, action := range []string{"ckeletin:update:check-compatibility", "ckeletin:update"} {
+		cmd := exec.Command("task", "--silent", action)
+		cmd.Dir, cmd.Env = dir, localDiffEnv()
+		out, err := cmd.CombinedOutput()
+		require.Error(t, err, string(out))
+		require.Contains(t, string(out), "consumer veto")
+		if action == "ckeletin:update" {
+			result := localDiffResult(t, string(out))
+			assert.Equal(t, "consumer_gate", result["reason"])
+			assert.Equal(t, false, result["kept"])
+		}
+		assert.Equal(t, before, gitPorcelain(t, dir))
+		assert.NoFileExists(t, filepath.Join(dir, "gate-output"))
+		version, err := os.ReadFile(filepath.Join(dir, ".ckeletin/VERSION"))
+		require.NoError(t, err)
+		assert.Equal(t, "0.2.0", strings.TrimSpace(string(version)))
+	}
+	write("policy", "accept")
+	cmd := exec.Command("task", "--silent", "ckeletin:update:check-compatibility")
+	cmd.Dir, cmd.Env = dir, localDiffEnv()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Contains(t, string(out), "consumer accepted")
+	assert.NoFileExists(t, filepath.Join(dir, "gate-output"))
 }

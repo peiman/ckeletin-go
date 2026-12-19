@@ -7,6 +7,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+### Added
+
+- Set `PREVIEW_TASK` in the project Taskfile to run a consumer check against the candidate during compatibility checks and before replacement. A rejection leaves the current framework in place.
+
 ### Fixed
 
 - Report generation now rejects missing violation proof before replacing the current report. References to missing violation tests also stop generation.
