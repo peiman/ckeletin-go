@@ -201,6 +201,8 @@ tasks:
         OLD_VERSION=$(framework_version)
 
         update_stopped() {
+          # A nested task can end with a color reset and no newline.
+          printf '\n'
           printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"kept":false,"committed":false,"discarded":false}\n' "$1" "$OLD_VERSION"
           exit 1
         }
