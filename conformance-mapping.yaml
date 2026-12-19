@@ -602,19 +602,15 @@ requirements:
   CKSPEC-AGENT-003:
     title: "Provider-specific guides follow provider guidance"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      CLAUDE.md imports AGENTS.md and holds only Claude Code behavior
-      (editor, hooks, unused variables). .cursorrules and
-      copilot-instructions.md point at AGENTS.md and do not restate
-      project rules.
+      The reference test checks provider links and imports against the
+      root AGENTS.md. Provider guidance, other reference formats and
+      duplicated content need review.
     checks:
-      - |-
-        grep -qE 'AGENTS\.md' CLAUDE.md
-    violation_tests: []
-    violation_evidence: >
-      If a provider guide stops referencing AGENTS.md, the grep check
-      fails.
+      - "go test -count=1 ./test/conformance -run '^TestProviderGuides$'"
+    violation_tests:
+      - "test/conformance/provider_guides_test.go::TestViolation_AGENT003_BrokenProviderPointer"
 
   CKSPEC-AGENT-004:
     title: "Agent guide completeness"

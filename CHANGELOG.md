@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Provider guide checks now catch links that still say `AGENTS.md` but point at another file, even when a working import is present.
+
 - The conformance mapping names the regression tests for missing proof and dangling test references.
 
 - `task generate:conformance-report` rejects incomplete mappings offline using the pinned spec manifest. Release checks still require the current spec.
