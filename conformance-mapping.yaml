@@ -208,13 +208,13 @@ requirements:
     status: declared
     enforcement_level: script
     evidence: >
-      task conform requires a violation test or written evidence for
-      every declaration above honor-system. A one-row fixture removes
-      the evidence while retaining a passing command and a synchronized
-      report. The gate must reject the declaration.
+      Report generation and task conform require a violation test or
+      written evidence for every claim above honor-system. A fixture
+      removes proof while retaining a passing command.
     checks:
       - "go test -tags conformance ./test/conformance/..."
     violation_tests:
+      - "test/conformance/evidence_count_test.go::TestGeneratorRejectsInvalidProof"
       - "test/conformance/violation_test.go::TestViolation_ENF006_MissingViolationTestFlagged"
 
   CKSPEC-ENF-007:
@@ -255,6 +255,7 @@ requirements:
       - "grep -q 'evidence_count_drift' .ckeletin/scripts/conform.sh"
       - "grep -q 'evidence_count_drift' .ckeletin/scripts/lib/evidence-drift.sh"
     violation_tests:
+      - "test/conformance/evidence_count_test.go::TestGeneratorRejectsInvalidProof"
       - "test/conformance/violation_test.go::TestViolation_ENF008_AnchorResolution"
     violation_evidence: >
       The presence/tally half: stripping a declaration's checks and

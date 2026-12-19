@@ -588,7 +588,23 @@ func gateFixture(t *testing.T) string {
 	t.Helper()
 	requireCacheUnchanged(t)
 	dir := t.TempDir()
-	for _, file := range []string{"go.mod", "conformance/requirements.json", "conformance-mapping.yaml", "conformance-report.json", ".ckeletin/scripts/gen-conformance-report.sh"} {
+	files := []string{"go.mod", "conformance/requirements.json", "conformance-mapping.yaml", "conformance-report.json", ".ckeletin/scripts/gen-conformance-report.sh"}
+	var report struct {
+		Requirements map[string]struct {
+			Tests []string `json:"violation_tests"`
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(projectRoot(t), "conformance-report.json"))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(data, &report))
+	for _, row := range report.Requirements {
+		for _, test := range row.Tests {
+			file, _, _ := strings.Cut(test, "::")
+			require.True(t, filepath.IsLocal(file))
+			files = append(files, file)
+		}
+	}
+	for _, file := range files {
 		src, err := os.ReadFile(filepath.Join(projectRoot(t), file))
 		require.NoError(t, err)
 		dst := filepath.Join(dir, file)
@@ -669,6 +685,7 @@ func TestViolation_ENF007_FeedbackSignalsProduced(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "conformance"), 0700))
 	manifest := `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"A"},{"id":"B"},{"id":"C"},{"id":"D"}]}`
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "conformance", "requirements.json"), []byte(manifest), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "test"), []byte("fixture"), 0600))
 	mapping := filepath.Join(dir, "mapping.yaml")
 	require.NoError(t, os.WriteFile(mapping, []byte(`spec_version: "1.0.0"
 spec_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

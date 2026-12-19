@@ -663,10 +663,11 @@
         "go test -tags conformance ./test/conformance/..."
       ],
       "enforcement_level": "script",
-      "evidence": "task conform requires a violation test or written evidence for every declaration above honor-system. A one-row fixture removes the evidence while retaining a passing command and a synchronized report. The gate must reject the declaration.\n",
+      "evidence": "Report generation and task conform require a violation test or written evidence for every claim above honor-system. A fixture removes proof while retaining a passing command.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
+        "test/conformance/evidence_count_test.go::TestGeneratorRejectsInvalidProof",
         "test/conformance/violation_test.go::TestViolation_ENF006_MissingViolationTestFlagged"
       ]
     },
@@ -696,6 +697,7 @@
       "status": "declared",
       "violation_evidence": "The presence/tally half: stripping a declaration's checks and violation_evidence makes task conform fail with \"declared but unanchored\". File: .ckeletin/scripts/conform.sh (anchoring gate + tally) + .ckeletin/scripts/lib/anchor.sh (resolution).\n",
       "violation_tests": [
+        "test/conformance/evidence_count_test.go::TestGeneratorRejectsInvalidProof",
         "test/conformance/violation_test.go::TestViolation_ENF008_AnchorResolution"
       ]
     },
