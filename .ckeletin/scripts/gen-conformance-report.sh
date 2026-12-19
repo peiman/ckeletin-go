@@ -49,6 +49,7 @@ yq -o=json '
 ' "$MAPPING_FILE" |
     python3 -c '
 import json
+from pathlib import Path
 import re
 import sys
 
@@ -80,9 +81,30 @@ if missing or extra:
         print("Unknown requirements:", ", ".join(extra), file=sys.stderr)
     sys.exit(1)
 
+def validate_anchor(key, anchor):
+    file, sep, symbol = anchor.partition("::")
+    path = Path(file).resolve()
+    if Path(file).is_absolute() or not path.is_relative_to(Path.cwd()) or not path.is_file():
+        sys.exit(f"{key}: dangling anchor {anchor} (ENF-008)")
+    if sep:
+        declaration = r"^func\s+(?:\([^)]*\)\s+)?" + re.escape(symbol) + r"\s*\("
+        if not symbol or not re.search(declaration, path.read_text(encoding="utf-8"), re.M):
+            sys.exit(f"{key}: dangling anchor {anchor} (ENF-008)")
+
+
 report["feedback"] = []
 for key, claim in sorted(report["requirements"].items()):
     level = claim["enforcement_level"]
+    tests = claim["violation_tests"]
+    proof = claim["violation_evidence"] or ""
+    if not isinstance(tests, list) or not isinstance(proof, str):
+        sys.exit(f"{key}: malformed violation proof (ENF-006)")
+    if level != "honor-system" and not tests and not proof.strip():
+        sys.exit(f"{key}: claims {level} but has no violation test or evidence (ENF-006)")
+    for anchor in tests:
+        if not isinstance(anchor, str) or not anchor.strip():
+            sys.exit(f"{key}: empty violation test (ENF-006)")
+        validate_anchor(key, anchor)
     reasons = {}
     if not any(item.strip() for item in claim["checks"]):
         reasons["missing-check"] = "no automated check is named"

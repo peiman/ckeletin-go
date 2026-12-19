@@ -107,9 +107,18 @@ func checkDeclaration(t *testing.T, version, status, proof string, ok bool) {
 	write("conformance-mapping.yaml", "spec_version: "+version+"\nspec_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nrequirements:\n  CKSPEC-OUT-002:\n    title: Output\n    status: "+status+"\n    checks: ['test -f go.mod']\n    enforcement_level: script\n    violation_evidence: "+proof+"\n")
 	gen := exec.Command("bash", generator)
 	gen.Dir = dir
+	var diagnostic strings.Builder
+	gen.Stderr = &diagnostic
 	report, err := gen.Output()
-	require.NoError(t, err)
-	write("conformance-report.json", string(report))
+	if proof == "Fixture" {
+		require.NoError(t, err, diagnostic.String())
+		write("conformance-report.json", string(report))
+	} else {
+		require.Error(t, err)
+		assert.Empty(t, report)
+		assert.Contains(t, diagnostic.String(), "no violation test or evidence")
+		write("conformance-report.json", "{}")
+	}
 	cmd := exec.Command("bash", "-c", `curl() { cat spec.json; }; source "$1" --json`, "fixture", filepath.ToSlash(script))
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
@@ -120,10 +129,48 @@ func checkDeclaration(t *testing.T, version, status, proof string, ok bool) {
 		assert.Error(t, err, string(out))
 		if proof != "Fixture" {
 			assert.Contains(t, string(out), "no violation test or evidence")
-			assert.Contains(t, string(out), "Feedback signals (ENF-007)")
-			assert.Contains(t, string(out), "\"feedback_signals\": 1")
+			assert.Contains(t, string(out), "could not generate the conformance report")
 		}
 		assert.NotContains(t, string(out), "PASSED")
 		assert.NotContains(t, string(out), "\"passed\": true")
+	}
+}
+
+// The report generator runs before the live gate. It must refuse broken
+// declarations on its own and leave stdout empty on every refusal.
+func TestGeneratorRejectsInvalidProof(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "conformance"), 0700))
+	manifest := `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"A"}]}`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "conformance", "requirements.json"), []byte(manifest), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "proof.go"), []byte("package proof\n// func Removed() {}\nfunc ExistingTest() {}\n"), 0600))
+	for _, tc := range []struct{ name, proof, problem string }{
+		{"missing", "", "no violation test or evidence"},
+		{"blank", "violation_evidence: '   '", "no violation test or evidence"},
+		{"file", "violation_tests: [missing.go::Test]", "missing.go"},
+		{"symbol", "violation_tests: [proof.go::Removed]", "Removed"},
+		{"prefix", "violation_tests: [proof.go::Existing]", "Existing"},
+		{"empty symbol", "violation_tests: ['proof.go::']", "proof.go::"},
+		{"directory", "violation_tests: [conformance]", "conformance"},
+		{"control", "violation_tests: [proof.go::ExistingTest]", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mapping := "spec_version: '1.0.0'\nspec_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nrequirements:\n  A:\n    status: declared\n    enforcement_level: script\n    checks: ['true']\n    " + tc.proof + "\n"
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "conformance-mapping.yaml"), []byte(mapping), 0600))
+			cmd := exec.Command("bash", filepath.ToSlash(filepath.Join(conformanceRoot(t), ".ckeletin", "scripts", "gen-conformance-report.sh")))
+			cmd.Dir = dir
+			var diagnostic strings.Builder
+			cmd.Stderr = &diagnostic
+			data, err := cmd.Output()
+			if tc.problem == "" {
+				require.NoError(t, err, diagnostic.String())
+				require.NotEmpty(t, data)
+				return
+			}
+			require.Error(t, err)
+			require.Empty(t, data)
+			require.Contains(t, diagnostic.String(), "A:")
+			require.Contains(t, diagnostic.String(), tc.problem)
+		})
 	}
 }
