@@ -16,10 +16,9 @@
     },
     {
       "id": "CKSPEC-AGENT-003",
-      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "reason": "review whether stronger enforcement than test is feasible",
       "signals": [
-        "review-enforcement",
-        "missing-violation-test"
+        "review-enforcement"
       ]
     },
     {
@@ -386,13 +385,15 @@
     },
     "CKSPEC-AGENT-003": {
       "checks": [
-        "grep -qE 'AGENTS\\.md' CLAUDE.md"
+        "go test -count=1 ./test/conformance -run '^TestProviderGuides$'"
       ],
-      "enforcement_level": "script",
-      "evidence": "CLAUDE.md imports AGENTS.md and holds only Claude Code behavior (editor, hooks, unused variables). .cursorrules and copilot-instructions.md point at AGENTS.md and do not restate project rules.\n",
+      "enforcement_level": "test",
+      "evidence": "The reference test checks provider links and imports against the root AGENTS.md. Provider guidance, other reference formats and duplicated content need review.\n",
       "status": "declared",
-      "violation_evidence": "If a provider guide stops referencing AGENTS.md, the grep check fails.\n",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/provider_guides_test.go::TestViolation_AGENT003_BrokenProviderPointer"
+      ]
     },
     "CKSPEC-AGENT-004": {
       "checks": [
