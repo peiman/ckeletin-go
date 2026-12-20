@@ -625,6 +625,63 @@ func checkAgainstFixture(t *testing.T, dir string) (string, int) {
 // CKSPEC-ENF-005: Conformance mapping completeness
 // Both the generator and the live gate must reject a missing ID.
 func TestViolation_ENF005_IncompleteMapping(t *testing.T) {
+	// Stop at the missing report so a complete mapping cannot recurse into
+	// the declaration checks (one of which runs this test).
+	t.Run("live comparison", func(t *testing.T) {
+		dir := gateFixture(t)
+		require.NoError(t, os.Remove(filepath.Join(dir, "conformance-report.json")))
+		check := func(inject string) string {
+			t.Helper()
+			out, code := runCheck(t, "bash", "-c", `
+cd "$2" || exit 1
+curl() { cat conformance/requirements.json; }
+`+inject+`
+source "$1"`, "fixture", filepath.ToSlash(scriptPath(t, "conform.sh")), filepath.ToSlash(dir))
+			require.NotZero(t, code, out)
+			return out
+		}
+
+		// An unrelated grep failure used to masquerade as an omitted ID.
+		out := check(`grep() {
+    if [[ $* == *CKSPEC-UPD-003* ]]; then return 2; fi
+    command grep "$@"
+}`)
+		assert.NotContains(t, out, "MISSING:", out)
+		assert.Contains(t, out, "conformance-report.json is missing", out)
+
+		// Even a full set of keys cannot be trusted if the reader failed.
+		out = check(`yq() {
+    command yq "$@" || return
+    if [[ $* == *keys* ]]; then return 19; fi
+}`)
+		assert.Contains(t, out, "could not read requirement IDs", out)
+		assert.NotContains(t, out, "MISSING:", out)
+		assert.NotContains(t, out, "ENF-005: PASS", out)
+
+		// A partial read with a successful exit also fails before comparison.
+		out = check(`yq() {
+    if [[ $* == *"keys | .[]"* ]]; then
+        command yq "$@" | sed '/^CKSPEC-UPD-003$/d'
+    else
+        command yq "$@"
+    fi
+}`)
+		assert.Contains(t, out, "could not read requirement IDs", out)
+		assert.NotContains(t, out, "MISSING:", out)
+
+		out = check(`curl() { yq -o=json '.requirements += [.requirements[0]]' conformance/requirements.json; }`)
+		assert.Contains(t, out, "duplicate requirement IDs", out)
+		assert.NotContains(t, out, "ENF-005: PASS", out)
+
+		edit := exec.Command("yq", "-i", `.requirements["CKSPEC-EXTRA-001"] = .requirements["CKSPEC-UPD-003"] | del(.requirements["CKSPEC-UPD-003"])`, "conformance-mapping.yaml")
+		edit.Dir = dir
+		require.NoError(t, edit.Run())
+		out = check("")
+		assert.Contains(t, out, "MISSING: CKSPEC-UPD-003", out)
+		assert.Contains(t, out, "UNKNOWN: CKSPEC-EXTRA-001", out)
+		assert.NotContains(t, out, "ENF-005: PASS", out)
+	})
+
 	root := gateFixture(t)
 	cmd := exec.Command("yq", "-i", `del(.requirements["CKSPEC-CL-007"])`, "conformance-mapping.yaml")
 	cmd.Dir = root

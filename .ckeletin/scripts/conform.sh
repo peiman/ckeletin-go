@@ -142,8 +142,10 @@ echo "Spec version (mapping): $SPEC_VERSION"
 echo "Mapping file: $MAPPING_FILE"
 echo ""
 
-REQ_IDS=$(get_requirement_ids)
-TOTAL=$(yq '.requirements | keys | length' "$MAPPING_FILE")
+if ! REQ_IDS=$(get_requirement_ids) || ! TOTAL=$(yq '.requirements | keys | length' "$MAPPING_FILE"); then
+    echo "FAILED — could not read requirement IDs from $MAPPING_FILE." >&2
+    exit 1
+fi
 
 echo "Requirements mapped: $TOTAL"
 echo ""
@@ -156,8 +158,6 @@ SPEC_REPO="peiman/ckeletin"
 SPEC_JSON_URL="https://raw.githubusercontent.com/${SPEC_REPO}/main/spec/requirements.json"
 CACHE_FILE=".ckeletin/cache/requirements.json"
 SPEC_JSON=""
-EXPECTED_IDS=""
-SPEC_LATEST_VERSION=""
 
 # Try fetching from GitHub (silent, fast timeout)
 if command -v curl &> /dev/null; then
@@ -175,60 +175,50 @@ elif [[ -f "$CACHE_FILE" && "$require_reference" != 1 && "${GITHUB_REF:-}" != re
     SOURCE="cached (offline)"
 fi
 
-if [[ -n "$SPEC_JSON" ]]; then
-    EXPECTED_IDS=$(echo "$SPEC_JSON" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-for r in data['requirements']:
-    print(r['id'])
-" 2>/dev/null || true)
-    SPEC_LATEST_VERSION=$(echo "$SPEC_JSON" | python3 -c "
-import sys, json
-print(json.load(sys.stdin)['spec_version'])
-" 2>/dev/null || true)
-
-    # Guard: if python3 failed or JSON was malformed, EXPECTED_IDS is empty
-    if [[ -z "$EXPECTED_IDS" ]]; then
-        echo "FAILED — could not parse requirement IDs from spec JSON (python3 error or malformed data)."
-        exit 1
-    fi
-
-    echo "Requirement list: ${SOURCE} (v${SPEC_LATEST_VERSION})"
-else
+if [[ -z "$SPEC_JSON" ]]; then
     echo "Requirement list: no spec data available (fetch failed, no cache)"
     echo "FAILED — cannot validate completeness without requirement list."
     exit 1
 fi
 
-# A spec can change obligations without adding new IDs.
-if [[ -z "$SPEC_LATEST_VERSION" || "$SPEC_VERSION" != "$SPEC_LATEST_VERSION" ]]; then
-    echo ""
-    echo "FAILED — SPEC VERSION MISMATCH"
-    echo "  Mapping targets spec $SPEC_VERSION but latest spec is $SPEC_LATEST_VERSION"
-    echo "  Update conformance-mapping.yaml to match the latest spec."
-    exit 1
-fi
+# Compare literal IDs once. A failed per-ID pipeline used to look like a
+# missing declaration even when the key was present in the mapping.
+mapping_digest=$(yq '.spec_sha256' "$MAPPING_FILE")
+python3 -c '
+import json, re, sys
 
-digest=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("content_sha256",""))' <<< "$SPEC_JSON")
-if [[ ! "$digest" =~ ^[0-9a-f]{64}$ || "$digest" != "$(yq '.spec_sha256' "$MAPPING_FILE")" ]]; then
-    echo "FAILED — the mapping and spec content digests differ."
-    exit 1
-fi
+source, version, digest, keys, total = sys.argv[1:]
+try:
+    spec = json.load(sys.stdin)
+    latest = spec["spec_version"]
+    expected = [row["id"] for row in spec["requirements"]]
+    if not expected or any(not isinstance(key, str) or not key.strip() for key in expected):
+        raise ValueError("empty or invalid requirement IDs")
+    if len(set(expected)) != len(expected):
+        raise ValueError("duplicate requirement IDs")
+except (KeyError, TypeError, ValueError) as error:
+    sys.exit(f"FAILED — could not parse requirement IDs from spec JSON: {error}")
 
-MISSING_COUNT=0
-for expected in $EXPECTED_IDS; do
-    [[ -z "$expected" ]] && continue
-    if ! echo "$REQ_IDS" | grep -q "^${expected}$"; then
-        echo "  MISSING: $expected"
-        MISSING_COUNT=$((MISSING_COUNT + 1))
-    fi
-done
+print(f"Requirement list: {source} (v{latest})", flush=True)
+if not latest or latest != version:
+    sys.exit(f"FAILED — SPEC VERSION MISMATCH\n  Mapping targets spec {version} but latest spec is {latest}"
+             "\n  Update conformance-mapping.yaml to match the latest spec.")
+if not re.fullmatch("[0-9a-f]{64}", digest) or digest != spec.get("content_sha256"):
+    sys.exit("FAILED — the mapping and spec content digests differ.")
 
-if [[ $MISSING_COUNT -gt 0 || $(echo "$EXPECTED_IDS" | sort -u | wc -l) -ne $TOTAL ]]; then
-    echo ""
-    echo "FAILED — $MISSING_COUNT unmapped requirement(s) (CKSPEC-ENF-005 violation)."
-    exit 1
-fi
+expected = set(expected)
+mapped = set(keys.splitlines())
+if str(len(mapped)) != total:
+    sys.exit("FAILED — could not read requirement IDs consistently from the mapping.")
+missing = sorted(expected - mapped)
+unknown = sorted(mapped - expected)
+for key in missing:
+    print(f"  MISSING: {key}")
+for key in unknown:
+    print(f"  UNKNOWN: {key}")
+if missing or unknown:
+    sys.exit(f"FAILED — {len(missing)} unmapped, {len(unknown)} unknown requirement(s) (CKSPEC-ENF-005 violation).")
+' "$SOURCE" "$SPEC_VERSION" "$mapping_digest" "$REQ_IDS" "$TOTAL" <<< "$SPEC_JSON" || exit 1
 
 echo "Completeness: $TOTAL/$TOTAL requirements mapped (ENF-005: PASS)"
 echo ""
