@@ -23,6 +23,14 @@ This means you get framework improvements (better validation, new scripts, updat
 
 `task check` compares framework versions, not how many commits touch `.ckeletin/`. The notice does not fail the build, does not run in CI, and stays quiet when you set `CKELETIN_SKIP_UPDATE_CHECK=1`, when you are offline, or when no `ckeletin-upstream` remote exists. A local version ahead of upstream is not an update. The version you see is `.ckeletin/VERSION`. `version=` is a git tag that pins a commit; it is not a second version number. `task ckeletin:update` prints `CKELETIN_UPDATE_RESULT` with `from`, `to`, `kept`, `committed` and `discarded`. A kept replacement can still be uncommitted. A stop leaves `from` installed, `to` null and `kept` false.
 
+In `task --silent ckeletin:check-update format=json`, `update_available` compares versions.
+`upstream_revision` identifies the Git commit used to read the upstream
+version. Two commits can carry the same version. The update command resolves
+its target separately. Check `target_revision` for the selected commit
+and `kept` to see whether the replacement stayed in the project.
+A stop before target selection has no target revision. Keep the local
+difference check even when versions match.
+
 ## Local changes to `.ckeletin/`
 
 Before it replaces anything, the update compares your `.ckeletin/` with upstream at the framework version you have now. Names the update rewrites (module path and binary name) are not a local change. Anything else is.

@@ -217,6 +217,7 @@ tasks:
           update_stopped unknown_ref
         fi
         CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || update_stopped unknown_ref
+        echo "Target revision: $CHECKOUT_REF"
 
         # Module files and the architecture config can be changed by this update.
         # Refuse local edits before replacing anything, even with discard_local=1.
@@ -234,7 +235,7 @@ tasks:
         KEPT=false
         prepare_failed() {
           echo "Framework preparation failed. Inspect staged and unstaged changes before retrying."
-          printf 'CKELETIN_UPDATE_RESULT={"status":"prepare_failed","from":"%s","to":"%s","kept":%s,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$KEPT" "$DISCARDED"
+          printf 'CKELETIN_UPDATE_RESULT={"status":"prepare_failed","from":"%s","to":"%s","target_revision":"%s","kept":%s,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$KEPT" "$DISCARDED"
           exit 1
         }
 
@@ -286,18 +287,18 @@ tasks:
         git add -- "$@" || prepare_failed
         if git diff --cached --quiet -- "$@"; then
           echo "✅ Framework is already up-to-date!"
-          printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","kept":false,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+          printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","target_revision":"%s","kept":false,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
         else
           BUILD_DIR=$({{._UPDATE_MKTEMP}} -d) || prepare_failed
           trap 'rm -rf "$BUILD_DIR"' EXIT
           if ! go build -o "$BUILD_DIR/" ./...; then
             echo "Build failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
-            printf 'CKELETIN_UPDATE_RESULT={"status":"build_failed","from":"%s","to":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            printf 'CKELETIN_UPDATE_RESULT={"status":"build_failed","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
             exit 1
           fi
           if ! go test ./.ckeletin/pkg/... ./.ckeletin/scripts/...; then
             echo "Framework tests failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
-            printf 'CKELETIN_UPDATE_RESULT={"status":"test_failed","from":"%s","to":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            printf 'CKELETIN_UPDATE_RESULT={"status":"test_failed","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
             exit 1
           fi
 
@@ -306,7 +307,7 @@ tasks:
           if [ -z "$COMMIT" ] || [ "$COMMIT" = "true" ]; then
             if ! git commit --only -m "chore: update ckeletin framework to v${NEW_VERSION}" -- "$@"; then
               echo "❌ The update commit was rejected. The application's hooks ran. Nothing was bypassed."
-              printf 'CKELETIN_UPDATE_RESULT={"status":"commit_failed","from":"%s","to":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+              printf 'CKELETIN_UPDATE_RESULT={"status":"commit_failed","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
               exit 1
             fi
             COMMITTED=true
@@ -334,12 +335,12 @@ tasks:
           echo ""
           if [ "$COMMITTED" = "true" ]; then
             echo "✅ Framework updated successfully!"
-            printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","kept":true,"committed":true,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":true,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
             echo "   Review changes with: git diff HEAD~1"
           else
             echo "✅ Framework update is staged. Not committed."
             echo "   The build and tests above already ran."
-            printf 'CKELETIN_UPDATE_RESULT={"status":"staged","from":"%s","to":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            printf 'CKELETIN_UPDATE_RESULT={"status":"staged","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
             echo "   Review changes with: git diff --cached"
           fi
           echo "   Module paths updated: $UPSTREAM_MODULE → $CURRENT_MODULE"
@@ -374,6 +375,7 @@ tasks:
         UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
         git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
         CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+        echo "Target revision: $CHECKOUT_REF"
 
         # Show what would change
         echo "📋 Preview of framework update ($UPDATE_TARGET):"
@@ -420,6 +422,7 @@ tasks:
         UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
         git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
         CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+        echo "Target revision: $CHECKOUT_REF"
 
         # Check if there are changes
         DIFF_STAT=$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)

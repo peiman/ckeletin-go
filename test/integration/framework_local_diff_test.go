@@ -691,6 +691,7 @@ func TestFrameworkLocalDiff_ReleasedBaseline(t *testing.T) {
 	require.NoError(t, err, string(body))
 	report := localDiffResult(t, string(body))
 	assert.Equal(t, "updated", report["status"])
+	assert.Equal(t, gitHead(t, upstream), report["target_revision"])
 	assert.Equal(t, false, report["discarded"])
 	assert.FileExists(t, filepath.Join(dir, ".ckeletin", "future.txt"))
 }

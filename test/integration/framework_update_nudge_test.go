@@ -145,6 +145,16 @@ func TestUpdateNudge_IgnoresNonVersionCommit(t *testing.T) {
 	out, code := runNudge(t, downstream, nil)
 	assert.Equal(t, 0, code)
 	assert.NotContains(t, out, nudgeMarker, "a framework commit that does not bump VERSION is not an update.\nOutput:\n%s", out)
+	out, code = runNudge(t, downstream, nil, "--json")
+	require.Zero(t, code, out)
+	var body map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &body))
+	assert.Equal(t, false, body["update_available"])
+	assert.Equal(t, gitHead(t, upstream), body["upstream_revision"])
+	out, code = runNudge(t, downstream, nil, "--check")
+	require.Zero(t, code, out)
+	assert.Contains(t, out, "versions match")
+	assert.NotContains(t, out, "Framework is up to date")
 }
 
 func TestUpdateNudge_LocalAhead(t *testing.T) {
