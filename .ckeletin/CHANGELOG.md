@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Added
 
+- Version comparisons identify the upstream revision. Update results identify the selected commit even when the framework version stays the same. Equal versions no longer imply that the framework files match.
+
 - Set `PREVIEW_TASK` in the project Taskfile to run a consumer check against the candidate during compatibility checks and before replacement. A rejection leaves the current framework in place.
 
 ### Fixed
