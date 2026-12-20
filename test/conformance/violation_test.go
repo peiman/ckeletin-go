@@ -260,6 +260,81 @@ func ckspecViolation() {}
 		"validate-package-organization.sh should fail when Go file is in root\nOutput: %s", output)
 }
 
+func TestViolation_ARCH007_IndirectPrivateImport(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+		require.NoError(t, os.WriteFile(path, []byte(text), 0644))
+	}
+	script := scriptPath(t, "validate-package-organization.sh")
+	check := func(witness string) {
+		t.Helper()
+		cmd := exec.Command("bash", script)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "GOPROXY=off", "GOWORK=off")
+		output, err := cmd.CombinedOutput()
+		if witness == "" {
+			require.NoError(t, err, "%s", output)
+			return
+		}
+		require.Error(t, err, "%s", output)
+		require.Contains(t, string(output), witness)
+	}
+	write("go.mod", `module example.org/tool
+
+go 1.24
+
+require example.org/tool/other v0.0.0
+replace example.org/tool/other => ./pkg/other
+`)
+	// A separately owned module can have its own private implementation.
+	write("pkg/other/go.mod", "module example.org/tool/other\n")
+	write("pkg/other/lib.go", "package other\nimport _ \"example.org/tool/other/internal/own\"\n")
+	write("pkg/other/internal/own/file.go", "package own\n")
+	write("pkg/api/external.go", "package api\nimport _ \"example.org/tool/other\"\n")
+	write("main.go", "package main\nfunc main() {}\n")
+	write("internal/state/state.go", "package state\nfunc Read() int { return 42 }\n")
+	write("pkg/api/api.go", `package api
+import "example.org/tool/.ckeletin/pkg/bridge"
+func Read(provider func() int) int { return bridge.Read(provider) }
+`)
+	const helper = ".ckeletin/pkg/bridge/read.go"
+	const clean = "package bridge\nfunc Read(provider func() int) int { return provider() }\n"
+	const private = `package bridge
+import "example.org/tool/internal/state"
+func Read(_ func() int) int { return state.Read() }
+`
+	const route = "pkg/api -> .ckeletin/pkg/bridge -> internal/state"
+	write(helper, clean)
+	write("pkg/api/api_test.go", "package api\nimport _ \"example.org/tool/internal/state\"\n")
+	write("pkg/foreign/go.mod", "module example.org/foreign\n")
+	write("pkg/foreign/broken.go", "package !")
+	write("pkg/linked/.git", "gitdir: ../elsewhere")
+	write("pkg/linked/broken.go", "package !")
+	check("")
+
+	write(helper, private)
+	check(route)
+	write(".package-organization-allow", "pkg/api\n")
+	check("")
+	write(".package-organization-allow", "pkg/api-extra\n")
+	write(helper, "//go:build dev\n\n"+private)
+	write(".ckeletin/pkg/bridge/default.go", "//go:build !dev\n\n"+clean)
+	check(route)
+	write(helper, "//go:build dev\n\n"+clean)
+	check("")
+
+	// Never join edges from incompatible builds.
+	write(".ckeletin/pkg/bridge/default.go", "//go:build !dev\n\n"+private)
+	check(route)
+	write("pkg/api/api.go", "//go:build dev\n\npackage api\nimport _ \"example.org/tool/.ckeletin/pkg/bridge\"\n")
+	check("")
+	write(helper, "//go:build dev\n\npackage bridge\nimport _ \"example.org/tool/missing\"\n")
+	check("cannot inspect public imports")
+}
+
 func TestViolation_ARCH007_PackageBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		path, source string

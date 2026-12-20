@@ -167,14 +167,23 @@ ckeletin-go/
 
 ### Enforcement
 
-**1. Filesystem Checks**
+**1. Source placement and public imports**
 ```bash
 task validate:package-organization
 ```
 Validates:
 - No `.go` files at root except `main.go` and `main_test.go`
 - All packages in `cmd/`, `internal/`, `pkg/`, `scripts/`, or `test/`
-- `pkg/` packages do NOT import from `internal/` (standalone requirement)
+- Direct imports of `internal/` from non-test `pkg/` files in every build variant
+- Indirect paths into `internal/` through helpers in the same Go module
+
+The path check runs `go list` for the host's default and `dev` builds separately.
+It reports the import chain. Pass the operation into the public package if
+only the CLI can supply it. Test imports and other modules are outside this
+graph. Each path in `.package-organization-allow` exempts that public directory
+and its descendants as starting points. Another public package that reaches
+private code through that directory still depends on it. Without a root
+`go.mod`, only source placement and direct imports are checked.
 
 **2. Integrated into Quality Pipeline**
 ```bash
