@@ -520,12 +520,13 @@
         "task validate:package-organization"
       ],
       "enforcement_level": "script",
-      "evidence": "validate-package-organization.sh checks project Go files under cmd/, internal/, pkg/, scripts/, test/ or testdata/ and allows only main.go and main_test.go at root. It parses non-test pkg/ imports for internal packages across build variants. Vendor and hidden directories are excluded. Explicit facade exceptions use .package-organization-allow.\n",
+      "evidence": "validate-package-organization.sh checks project Go files under cmd/, internal/, pkg/, scripts/, test/ or testdata/ and allows only main.go and main_test.go at root. It parses non-test pkg/ imports for internal packages across build variants. The placement walk skips vendor and hidden directories. The default and dev graphs trace public paths through same-module helpers into internal/, including framework code. Explicit facade exceptions exclude public roots via .package-organization-allow.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_ARCH007_GoFileInRoot",
-        "test/conformance/violation_test.go::TestViolation_ARCH007_PackageBoundaries"
+        "test/conformance/violation_test.go::TestViolation_ARCH007_PackageBoundaries",
+        "test/conformance/violation_test.go::TestViolation_ARCH007_IndirectPrivateImport"
       ]
     },
     "CKSPEC-CL-001": {

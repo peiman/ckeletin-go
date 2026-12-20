@@ -15,6 +15,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Package validation now reports indirect imports from public packages into private code in the same module. It checks the default and `dev` builds separately.
+
 - Removed a duplicate pattern for negated grep commands in the conformance script. ShellCheck now accepts the command list. The accepted prefixes are unchanged.
 
 - The conformance gate compares requirement IDs in one pass. It reports missing and unknown IDs separately and stops if it cannot read the mapping.

@@ -11,7 +11,7 @@ check_header "Validating package organization (ADR-010)"
 ERRORS=0
 ERROR_DETAILS=""
 
-# Check exact directory components and parse public imports in every build variant.
+# Check direct imports in every variant and same-module paths in normal and dev builds.
 if ! details=$(go run "${SCRIPT_DIR}/package-location.go" 2>&1); then
     ERROR_DETAILS+="$details"$'\n'
     ERRORS=$((ERRORS + 1))
@@ -27,7 +27,7 @@ fi
 # Summary
 if [ $ERRORS -eq 0 ]; then
     check_success "Package organization validation passed"
-    echo "  • pkg/ packages are standalone (no internal/ imports)"
+    echo "  • Checked public imports and active same-module paths to internal/"
     echo "  • Private implementation in internal/"
     echo "  • CLI interface via cmd/"
     echo "  • Clean project root"
@@ -35,7 +35,7 @@ if [ $ERRORS -eq 0 ]; then
 else
     REMEDIATION="Fix issues to maintain proper package organization"$'\n'
     REMEDIATION+="Private implementation goes in internal/"$'\n'
-    REMEDIATION+="Reusable packages go in pkg/ (must NOT import internal/)"$'\n'
+    REMEDIATION+="Keep pkg/ independent of internal/, including through helpers"$'\n'
     REMEDIATION+="Commands go in cmd/ (CLI interface)"$'\n'
     REMEDIATION+="Keep project root clean (only main.go and main_test.go allowed)"$'\n'
     REMEDIATION+="See ADR-010: .ckeletin/docs/adr/010-package-organization-strategy.md"
