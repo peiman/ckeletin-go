@@ -111,7 +111,8 @@ func setupFrameworkFixture(t *testing.T, tasks bool) (upstream, downstream strin
 		require.NoError(t, os.WriteFile(filepath.Join(ckeletin, "pkg", "example.go"), []byte("package example\n"), 0o644))
 	}
 	if tasks {
-		for _, name := range []string{"Taskfile.yml", "scripts/preview-gate.sh", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(ckeletin, "scripts", "lib"), 0o755))
+		for _, name := range []string{"Taskfile.yml", "scripts/lib/extract-archive.sh", "scripts/preview-gate.sh", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
 			b, err := os.ReadFile(filepath.Join(localDiffRoot(t), ".ckeletin", name))
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(filepath.Join(ckeletin, name), b, 0o644))
@@ -211,6 +212,59 @@ func assertStopped(t *testing.T, got map[string]any, reason, from string) {
 	assert.Equal(t, false, got["committed"])
 	assert.Equal(t, false, got["discarded"])
 	assert.Equal(t, false, got["kept"])
+}
+
+// Exercise the real update guard. Only the archive stream is varied. A
+// successful extraction alone cannot prove that the writer succeeded.
+func TestFrameworkLocalDiff_ArchiveStream(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires task and local repositories")
+	}
+	_, dir := setupFrameworkFixture(t, true)
+	head := gitHead(t, dir)
+	hook := filepath.Join(t.TempDir(), "stream.sh")
+	// Extra zero blocks are legal tar padding. Exceed the pipe capacity
+	// so an extractor that stops at the end marker leaves a blocked writer.
+	require.NoError(t, os.WriteFile(hook, []byte(`
+git() {
+    if [[ $1 != archive ]]; then command git "$@"; return; fi
+    command git "$@" || return
+    case "$STREAM_CASE" in
+        padding) dd if=/dev/zero bs=65536 count=64 2>/dev/null ;;
+        upstream) return 42 ;;
+        local) if [[ $2 == HEAD ]]; then return 141; fi ;;
+    esac
+}
+if [[ $STREAM_CASE == extraction ]]; then
+    tar() { cat >/dev/null; return 43; }
+fi
+`), 0o600))
+	for _, tc := range []struct{ name, diagnostic string }{
+		{"padding", ""},
+		{"upstream", "producer=42 reader=0"},
+		{"local", "producer=141 reader=0"},
+		{"extraction", "producer=0 reader=43"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := []string{"--silent", "ckeletin:update"}
+			if tc.name == "padding" {
+				args[1] += ":dry-run"
+			}
+			cmd := exec.Command("task", args...)
+			cmd.Dir = dir
+			cmd.Env = append(localDiffEnv(), "BASH_ENV="+hook, "STREAM_CASE="+tc.name)
+			out, err := cmd.CombinedOutput()
+			if tc.diagnostic == "" {
+				require.NoError(t, err, "%s", out)
+			} else {
+				require.Error(t, err, "%s", out)
+				assert.Contains(t, string(out), tc.diagnostic)
+				assertStopped(t, localDiffResult(t, string(out)), "archive_failed", "0.2.0")
+			}
+			assert.Equal(t, head, gitHead(t, dir))
+			assert.Empty(t, gitPorcelain(t, dir))
+		})
+	}
 }
 
 func TestFrameworkLocalDiff_StoppedUpdateReportsVersion(t *testing.T) {
