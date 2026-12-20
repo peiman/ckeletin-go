@@ -3,6 +3,9 @@
 # candidate and the consumer's working files together in a disposable copy.
 set -euo pipefail
 
+# shellcheck source=lib/extract-archive.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/extract-archive.sh"
+
 candidate=$1
 upstream_module=$2
 current_module=$3
@@ -17,8 +20,8 @@ fi
 preview=$(mktemp -d)
 trap 'rm -rf "$preview"' EXIT
 mkdir "$preview/project"
-tar --exclude="./.git" --exclude="./.ckeletin" -cf - . | (cd "$preview/project" && tar -xf -)
-git archive "$candidate" .ckeletin | (cd "$preview/project" && tar -xf -)
+extract_archive "$preview/project" "working project" tar --exclude="./.git" --exclude="./.ckeletin" -cf - .
+extract_archive "$preview/project" "candidate .ckeletin at $candidate" git archive "$candidate" .ckeletin
 cd "$preview/project"
 
 go run ./.ckeletin/scripts/rewrite-imports/ -old "$upstream_module" -new "$current_module" -dir .ckeletin

@@ -18,6 +18,9 @@
 
 set -euo pipefail
 
+# shellcheck source=lib/extract-archive.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/extract-archive.sh"
+
 mode=
 discard=0
 result=
@@ -76,8 +79,7 @@ read_version() {
 	tr -d '[:space:]' < .ckeletin/VERSION
 }
 
-# reason is uncommitted, local_difference, or unknown_version.
-# Differences have already been printed.
+# The caller has already printed the diagnostic.
 stop_for() {
 	reason=$1
 	if [ "$mode" = "dry-run" ]; then
@@ -199,13 +201,13 @@ upstream_tree="$snap/upstream"
 local_tree="$snap/local"
 mkdir -p "$upstream_tree" "$local_tree"
 
-if ! git archive "$match" .ckeletin | tar -x -C "$upstream_tree"; then
-	echo "framework-local-diff: failed to read .ckeletin at ${match}" >&2
-	exit 1
-fi
-if ! git archive HEAD .ckeletin | tar -x -C "$local_tree"; then
-	echo "framework-local-diff: failed to read the committed .ckeletin tree" >&2
-	exit 1
+if ! extract_archive "$upstream_tree" "upstream .ckeletin at $match" git archive "$match" .ckeletin ||
+	! extract_archive "$local_tree" "committed .ckeletin" git archive HEAD .ckeletin; then
+	# A dry run cannot report a comparison it could not complete.
+	if [ "$mode" = "dry-run" ]; then
+		exit 1
+	fi
+	stop_for archive_failed
 fi
 
 # Same rewrites task ckeletin:update applies after checkout. Shell scripts are

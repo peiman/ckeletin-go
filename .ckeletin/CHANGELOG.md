@@ -15,6 +15,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Update comparisons and previews consume the entire archive, including trailing padding. Failures report both exit codes. A failed comparison stops the update with `archive_failed` before replacement.
+
 - A stopped update prints its JSON result on a fresh line even when a nested task ends with a terminal color reset.
 
 - Report generation now rejects missing violation proof before replacing the current report. References to missing violation tests also stop generation.
