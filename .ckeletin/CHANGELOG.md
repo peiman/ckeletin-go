@@ -15,6 +15,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Removed a duplicate pattern for negated grep commands in the conformance script. ShellCheck now accepts the command list. The accepted prefixes are unchanged.
+
+- The conformance gate compares requirement IDs in one pass. It reports missing and unknown IDs separately and stops if it cannot read the mapping.
+
 - Update comparisons and previews consume the entire archive, including trailing padding. Failures report both exit codes. A failed comparison stops the update with `archive_failed` before replacement.
 
 - A stopped update prints its JSON result on a fresh line even when a nested task ends with a terminal color reset.
