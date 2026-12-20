@@ -329,7 +329,7 @@ for req_id in $REQ_IDS; do
             if [[ -z "$check_cmd" ]]; then continue; fi
             # Validate check command starts with an allowed prefix
             case "$check_cmd" in
-                task\ *|test\ *|grep\ *|go\ *|"!"\ grep\ *|\!\ grep\ *)
+                task\ *|test\ *|grep\ *|go\ *|"!"\ grep\ *)
                     ;; # allowed
                 *)
                     echo "REJECTED"
