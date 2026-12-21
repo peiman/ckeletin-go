@@ -81,10 +81,14 @@ if missing or extra:
         print("Unknown requirements:", ", ".join(extra), file=sys.stderr)
     sys.exit(1)
 
+# Windows can expose a short temporary directory name while resolve()
+# expands the file to its long path. Compare both in the same form.
+project = Path.cwd().resolve()
+
 def validate_anchor(key, anchor):
     file, sep, symbol = anchor.partition("::")
     path = Path(file).resolve()
-    if Path(file).is_absolute() or not path.is_relative_to(Path.cwd()) or not path.is_file():
+    if Path(file).is_absolute() or not path.is_relative_to(project) or not path.is_file():
         sys.exit(f"{key}: dangling anchor {anchor} (ENF-008)")
     if sep:
         declaration = r"^func\s+(?:\([^)]*\)\s+)?" + re.escape(symbol) + r"\s*\("
