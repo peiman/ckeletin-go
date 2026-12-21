@@ -8,7 +8,7 @@ This directory contains automation scripts for the ckeletin-go project.
 
 **Usage:**
 ```bash
-bash scripts/install_tools.sh
+bash .ckeletin/scripts/install_tools.sh
 ```
 
 **When it runs:**
@@ -17,12 +17,13 @@ bash scripts/install_tools.sh
 - Can be run manually if needed
 
 **What it does:**
-1. Adds `/root/go/bin` to PATH
+1. Adds the Go installation directory to PATH for the script only
 2. Checks if each tool is already installed
 3. Installs missing tools using `go install`:
    - `goimports` - Import formatting
    - `govulncheck` - Vulnerability checking
-   - `gotestsum` - Test running with better output
+   - `gotestsum` - Test runner
+   - `gocovmerge` - Coverage profile merger
    - `golangci-lint` - Linting
    - `go-mod-outdated` - Dependency update checking
    - `lefthook` (optional) - Git hooks manager

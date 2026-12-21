@@ -17,6 +17,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- The development installer reads actual version defaults from the Taskfile and installs both tools needed by `task test`, including `gocovmerge`. It respects Go's configured binary directory.
+
 - Framework updates preserve the upstream repository and badge in the scaffold writer when applying a consumer name.
 
 - In the reference project, `task check` also enforces 85% statement coverage on the upload profile including scripts. Codecov reports line coverage separately. Generated projects keep their existing coverage gate.

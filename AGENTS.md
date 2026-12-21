@@ -8,6 +8,27 @@ Every architectural rule is machine-checkable. `task check` is the gate before e
 
 Use `task` for standard workflows. It wraps Go tooling with the flags, coverage, and checks this repo expects.
 
+### First test run
+
+From the repository root, use Bash and Go at least as new as `.go-version`.
+On first use, install the development tools and the pinned dependency
+checkers. Integration tests need `go-licenses`, `lichen` and `syft` too.
+These commands install binaries in your Go bin directory. The PATH change
+applies to the current shell.
+
+```bash
+bash .ckeletin/scripts/install_tools.sh
+bin_dir=$(go env GOBIN)
+go_path=$(go env GOPATH)
+export PATH="${bin_dir:-${go_path%%:*}/bin}:$PATH"
+task setup:pinned
+task test
+```
+
+Look for the test summary and a fresh `coverage.txt`. A package-only run
+can miss failures in the framework scripts. If the tests finish but
+`gocovmerge` is missing, restore the tool and repeat the entire command.
+
 | Scenario | Command |
 |----------|---------|
 | Build | `task build` |
@@ -107,9 +128,9 @@ User-facing changes go in `CHANGELOG.md` under `[Unreleased]`. New features also
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `task: command not found` | Task is not installed | `bash .ckeletin/scripts/install_tools.sh` |
+| Missing `task`, `gotestsum` or `gocovmerge` | Tool missing or outside PATH | Follow **First test run** and retry in that shell |
 | `go-licenses: package does not have module info` | Tools were built with an older Go | `task setup` |
-| Coverage below 85% | Missing tests | `go tool cover -html=coverage.out` |
+| Coverage below 85% | Missing tests | `go tool cover -html=coverage.txt` |
 | License check fails | A copyleft dependency was added | `go get pkg@none`, then `task tidy`, then an allowed replacement |
 | `golangci-lint` timeout | The machine is slow | `task lint` |
 | Validate commands fails | A `run*` function exceeds the limit | Move the logic to `internal/` |
@@ -130,7 +151,7 @@ Cascading failures, in this order:
 2. Build — `go build ./...`.
 3. Lint and format — `task format`, then fix what remains.
 4. Tests — `task test`.
-5. Coverage — `go tool cover -html=coverage.out`.
+5. Coverage — `go tool cover -html=coverage.txt`.
 
 Do not fix coverage for code that does not lint.
 
