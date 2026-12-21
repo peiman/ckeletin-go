@@ -1,7 +1,6 @@
 package conformance
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -99,8 +98,7 @@ func brokenGuidePointer(text, expected string) bool {
 
 func providerViolations(t *testing.T, root string) []string {
 	t.Helper()
-	guide, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
-	if err != nil || len(bytes.TrimSpace(guide)) == 0 {
+	if !hasUniversalGuide(root) {
 		return []string{"AGENTS.md"}
 	}
 	var failures []string

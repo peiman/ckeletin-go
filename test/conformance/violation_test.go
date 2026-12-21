@@ -589,31 +589,6 @@ func TestViolation_TEST003_MockFrameworkImport(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// CKSPEC-AGENT-001: Universal agent guide
-// Enforcement: test -f AGENTS.md (script level)
-// Violation: AGENTS.md doesn't exist
-// ---------------------------------------------------------------------------
-
-func TestViolation_AGENT001_MissingAgentsMd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	root := projectRoot(t)
-	src := filepath.Join(root, "AGENTS.md")
-	tmp := filepath.Join(root, "AGENTS.md.violation_bak")
-
-	require.NoError(t, os.Rename(src, tmp))
-	defer func() {
-		os.Rename(tmp, src)
-	}()
-
-	output, exitCode := runCheck(t, "test", "-f", "AGENTS.md")
-	assert.NotEqual(t, 0, exitCode,
-		"test -f AGENTS.md should fail when file is missing\nOutput: %s", output)
-}
-
-// ---------------------------------------------------------------------------
 // CKSPEC-CL-001: CHANGELOG.md in repository root
 // Enforcement: test -f CHANGELOG.md (script level)
 // Violation: CHANGELOG.md doesn't exist
