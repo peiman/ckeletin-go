@@ -6,19 +6,22 @@ set -e
 
 echo "Setting up development environment for ckeletin-go..."
 
-# Add go/bin to PATH if not already there
-export PATH="${HOME}/go/bin:$PATH"
+# Match the directory used by go install, including custom GOBIN and GOPATH.
+bin_dir=$(go env GOBIN)
+if [ -z "$bin_dir" ]; then
+    go_path=$(go env GOPATH)
+    bin_dir="${go_path%%:*}/bin"
+fi
+export PATH="$bin_dir:$PATH"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-# Tool versions are pinned in the framework Taskfile (SSOT); read them from
-# there so this hook installs the same versions as `task setup`. A missing
-# pin falls back to latest, with a warning on stderr so the gap is visible.
 FRAMEWORK_TASKFILE="${SCRIPT_DIR}/../Taskfile.yml"
 
+# Task is not necessarily installed yet. Read the quoted default in each
+# TOOL_*_VERSION template, never the template expression itself.
 tool_version() {
     local pin
-    pin=$(grep -E "^[[:space:]]*TOOL_${1}_VERSION:" "$FRAMEWORK_TASKFILE" 2>/dev/null | head -1 | awk '{print $2}' | tr -d "'\"")
+    pin=$(awk -v key="TOOL_${1}_VERSION:" '$1 == key {split($0, part, "\""); print part[2]; exit}' "$FRAMEWORK_TASKFILE")
     if [ -z "$pin" ]; then
         echo "⚠️  No TOOL_${1}_VERSION pin in ${FRAMEWORK_TASKFILE}; falling back to latest" >&2
         pin="latest"
@@ -63,6 +66,7 @@ install_tool "task" "github.com/go-task/task/v3/cmd/task@latest"
 install_tool "goimports" "golang.org/x/tools/cmd/goimports@$(tool_version GOIMPORTS)"
 install_tool "govulncheck" "golang.org/x/vuln/cmd/govulncheck@$(tool_version GOVULNCHECK)"
 install_tool "gotestsum" "gotest.tools/gotestsum@$(tool_version GOTESTSUM)"
+install_tool "gocovmerge" "github.com/wadey/gocovmerge@$(tool_version GOCOVMERGE)"
 install_tool "golangci-lint" "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(tool_version GOLANGCI_LINT)"
 install_tool "go-mod-outdated" "github.com/psampaz/go-mod-outdated@$(tool_version GO_MOD_OUTDATED)"
 install_tool "yq" "github.com/mikefarah/yq/v4@$(tool_version YQ)"  # mikefarah/yq (Go): conform.sh parses the conformance mapping with it
@@ -82,13 +86,13 @@ fi
 if [ -n "$FAILED_TOOLS" ]; then
     echo "" >&2
     echo "❌ Some tools failed to install:${FAILED_TOOLS}" >&2
-    echo "   Re-run: bash .ckeletin/scripts/install_tools.sh (or: task setup)" >&2
+    echo "   Re-run: bash .ckeletin/scripts/install_tools.sh" >&2
     exit 1
 fi
 
 echo ""
 echo "✅ Development environment ready!"
-echo "   All essential tools installed in ${HOME}/go/bin"
+echo "   Add $bin_dir to your PATH to use newly installed tools"
 echo ""
 echo "   You can now use task commands:"
 echo "   - task format     # Format code"
