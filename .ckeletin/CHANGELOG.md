@@ -9,11 +9,17 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Added
 
+- Regression tests cover generated project documentation, upstream links and the callable release gate.
+
 - Version comparisons identify the upstream revision. Update results identify the selected commit even when the framework version stays the same. Equal versions no longer imply that the framework files match.
 
 - Set `PREVIEW_TASK` in the project Taskfile to run a consumer check against the candidate during compatibility checks and before replacement. A rejection leaves the current framework in place.
 
 ### Fixed
+
+- Framework updates preserve the upstream repository and badge in the scaffold writer when applying a consumer name.
+
+- In the reference project, `task check` also enforces 85% statement coverage on the upload profile including scripts. Codecov reports line coverage separately. Generated projects keep their existing coverage gate.
 
 - The conformance report generator now resolves the project directory and evidence files consistently when Windows uses a short directory name.
 

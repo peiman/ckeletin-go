@@ -1,3 +1,4 @@
+// ckeletin:keep-upstream-names — attribution and update links always point upstream.
 package main
 
 import (

@@ -578,29 +578,14 @@ requirements:
   CKSPEC-AGENT-002:
     title: "No provider-specific content in universal guide"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      AGENTS.md contains no Claude/Gemini/Copilot-specific instructions;
-      provider content lives in CLAUDE.md, .cursorrules and
-      copilot-instructions.md. A grep check rejects provider names
-      (Claude, Gemini, Copilot, ChatGPT, Anthropic, OpenAI, Cursor) in
-      AGENTS.md except on lines that reference the provider-specific
-      files themselves (file-tree entries and cross-references), so a
-      provider instruction such as 'Claude should ...' fails conformance.
+      The guide test checks direct provider instructions even beside a file
+      reference. Review indirect wording, examples and other providers or languages.
     checks:
-      - |-
-        ! grep -nE 'Claude|Gemini|Copilot|ChatGPT|Anthropic|OpenAI|Cursor' AGENTS.md | grep -viE 'CLAUDE\.md|GEMINI\.md|\.cursorrules|copilot-instructions\.md' | grep -q .
+      - "go test -count=1 ./test/conformance -run '^TestProviderInstructions$'"
     violation_tests:
-      - "test/conformance/violation_test.go::TestViolation_AGENT002_ProviderInstructionCaught"
-    violation_evidence: >
-      Residual gap (reviewed, accepted): the grep filters whole lines
-      that mention a provider FILE, so a provider instruction sharing a
-      line with such a cross-reference (e.g. 'Claude must X, see
-      CLAUDE.md') escapes it — those lines remain a review concern.
-      TestViolation_AGENT002_ProviderInstructionCaught proves the check
-      passes on the current AGENTS.md and catches a plain
-      provider-instruction line, running the exact command from this
-      mapping against a doctored copy.
+      - "test/conformance/provider_instructions_test.go::TestViolation_AGENT002_ProviderInstructionCaught"
 
   CKSPEC-AGENT-003:
     title: "Provider-specific guides follow provider guidance"

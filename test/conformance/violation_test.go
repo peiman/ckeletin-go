@@ -940,65 +940,6 @@ func TestViolation_AGENT006_CatalogCommandRemoved(t *testing.T) {
 	require.Error(t, run())
 }
 
-// ---------------------------------------------------------------------------
-// CKSPEC-AGENT-002: No provider-specific content in universal guide
-// Enforcement: grep-level conform check (script level) — provider names in
-// AGENTS.md are rejected unless the line is a provider-file reference or
-// cross-reference (CLAUDE.md, .cursorrules, copilot-instructions.md, ...).
-// Violation: a provider-specific instruction line must be caught.
-// The check runs against a doctored COPY of AGENTS.md in a temp dir, so this
-// test neither mutates the real guide nor re-runs conform.sh (no recursion).
-// ---------------------------------------------------------------------------
-
-func TestViolation_AGENT002_ProviderInstructionCaught(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests shell out to the conform check")
-	}
-
-	root := projectRoot(t)
-
-	// Pull the AGENT-002 check from the mapping (SSOT) so this test exercises
-	// the exact command conform.sh runs, not a re-implementation of it.
-	rawCheck, exitCode := runCheck(t, "yq",
-		`.requirements["CKSPEC-AGENT-002"].checks[0] // ""`,
-		filepath.Join(root, "conformance-mapping.yaml"))
-	require.Equal(t, 0, exitCode, "yq must read the mapping")
-	checkCmd := strings.TrimSpace(rawCheck)
-	require.NotEmpty(t, checkCmd,
-		"CKSPEC-AGENT-002 must declare a grep-level check in the mapping")
-
-	agents, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
-	require.NoError(t, err)
-
-	// runAgainst runs the mapping's check in a temp dir holding the given
-	// AGENTS.md content, returning the check's exit code.
-	// `bash -c` is deliberate and safe here: checkCmd comes from the repo's
-	// own conformance-mapping.yaml (developer-controlled, allowlisted), and
-	// conform.sh executes the very same string the very same way.
-	runAgainst := func(t *testing.T, content []byte) int {
-		t.Helper()
-		dir := t.TempDir()
-		require.NoError(t, os.WriteFile(filepath.Join(dir, "AGENTS.md"), content, 0644))
-		cmd := exec.Command("bash", "-c", checkCmd) //nolint:gosec // repo-controlled check from the mapping, mirrors conform.sh
-		cmd.Dir = dir
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			exitErr, ok := err.(*exec.ExitError)
-			require.True(t, ok, "failed to run AGENT-002 check: %v (output: %s)", err, out)
-			return exitErr.ExitCode()
-		}
-		return 0
-	}
-
-	assert.Equal(t, 0, runAgainst(t, agents),
-		"the AGENT-002 check must pass on the current AGENTS.md")
-
-	violated := append(append([]byte{}, agents...),
-		[]byte("\nClaude should always run `task check` before committing.\n")...)
-	assert.NotEqual(t, 0, runAgainst(t, violated),
-		"the AGENT-002 check must catch a provider-specific instruction line")
-}
-
 // TestViolation_ENF008_AnchorResolution proves the ENF-008 anchor-resolution
 // gate flags a dangling violation_test anchor — the regression guard for #15
 // (issue #127). It exercises the real shell helper

@@ -74,3 +74,27 @@ func TestStatementCoverageScope(t *testing.T) {
 		}
 	}
 }
+
+func TestReferenceUploadCoverage(t *testing.T) {
+	dir, write := coverageProject(t)
+	write("sample.go", "package sample\nvar counter int\nfunc Hit(){counter++}\n")
+	write("codecov.yml", "coverage: {}\n")
+	write("conformance-mapping.yaml", "# reference only\n")
+	for _, covered := range []int{849, 850} {
+		write("coverage.txt", fmt.Sprintf("mode: atomic\nsample.go:1.1,2.1 %d 1\n.ckeletin/scripts/demo.go:1.1,2.1 %d 0\n", covered, 1000-covered))
+		out, err := runCoverageGate(t, dir, "")
+		require.Contains(t, out, "Project Coverage: 100.0%")
+		require.Contains(t, out, fmt.Sprintf("Upload profile: %d.%d%%", covered/10, covered%10))
+		if covered < 850 {
+			require.Error(t, err)
+		} else {
+			require.NoError(t, err, out)
+		}
+	}
+	// The scaffold removes the reference mapping. A consumer keeps its own policy.
+	require.NoError(t, os.Remove(filepath.Join(dir, "conformance-mapping.yaml")))
+	write("coverage.txt", "mode: atomic\nsample.go:1.1,2.1 1 0\n")
+	out, err := runCoverageGate(t, dir, "")
+	require.NoError(t, err, out)
+	require.NotContains(t, out, "Upload profile")
+}
