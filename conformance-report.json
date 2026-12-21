@@ -2,7 +2,7 @@
   "feedback": [
     {
       "id": "CKSPEC-AGENT-001",
-      "reason": "review whether stronger enforcement than script is feasible",
+      "reason": "review whether stronger enforcement than test is feasible",
       "signals": [
         "review-enforcement"
       ]
@@ -23,10 +23,10 @@
     },
     {
       "id": "CKSPEC-AGENT-004",
-      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible",
       "signals": [
-        "review-enforcement",
-        "missing-violation-test"
+        "missing-check",
+        "review-enforcement"
       ]
     },
     {
@@ -361,14 +361,14 @@
   "requirements": {
     "CKSPEC-AGENT-001": {
       "checks": [
-        "test -f AGENTS.md"
+        "go test -count=1 ./test/conformance -run '^TestUniversalGuide$'"
       ],
-      "enforcement_level": "script",
-      "evidence": "AGENTS.md exists. Covers project purpose, where code goes, task commands, hard rules, ADR lookup, testing strategy, troubleshooting.\n",
+      "enforcement_level": "test",
+      "evidence": "The universal guide test requires a readable, nonblank root AGENTS.md independently of provider files. Accuracy and completeness need review.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
-        "test/conformance/violation_test.go::TestViolation_AGENT001_MissingAgentsMd"
+        "test/conformance/universal_guide_test.go::TestViolation_AGENT001_MissingOrBlankGuide"
       ]
     },
     "CKSPEC-AGENT-002": {
@@ -396,14 +396,11 @@
       ]
     },
     "CKSPEC-AGENT-004": {
-      "checks": [
-        "grep -qiE 'Commands' AGENTS.md",
-        "grep -qiE 'Troubleshoot' AGENTS.md"
-      ],
-      "enforcement_level": "script",
-      "evidence": "AGENTS.md is self-sufficient: project purpose, directory tree, all task commands, coding conventions, ADR table, git workflow, troubleshooting with cascading fix order.\n",
+      "checks": [],
+      "enforcement_level": "honor-system",
+      "evidence": "Review whether AGENTS.md explains the layout, commands, conventions, testing and troubleshooting for common tasks.\n",
       "status": "declared",
-      "violation_evidence": "Removing the required sections from AGENTS.md fails the section grep checks.\n",
+      "violation_evidence": "Matching words in AGENTS.md cannot show whether a contributor can complete a task using those instructions. This needs review.\n",
       "violation_tests": []
     },
     "CKSPEC-AGENT-005": {

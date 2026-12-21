@@ -42,7 +42,9 @@ When it fails, fix the cause. Format → `task format`. Lint → fix the finding
 | `docs/adr/` | Project ADRs, numbered 100+. |
 | `test/integration/` | Integration tests. |
 
-`task validate:commands` measures each `run*` function from the `func` line through its closing brace. ≤30 passes, 31–35 warns, >35 fails. A `// ckeletin:allow-custom-command` marker needs a justification on that line. See [ADR-001](.ckeletin/docs/adr/001-ultra-thin-command-pattern.md).
+`task validate:commands` counts lines in a top-level `run*` function from the `func` line through its closing brace. Aim for 30 or fewer. Lines 31–35 trigger a warning. A new function over 35 lines fails the check.
+
+A justified `// ckeletin:allow-custom-command` marker exempts the whole file from the pattern checks. Give the reason on the marker line or in a comment directly above or below it. A file path alone does not explain an exemption. See [ADR-001](.ckeletin/docs/adr/001-ultra-thin-command-pattern.md).
 
 Loops, conditionals, and string manipulation belong in `internal/`. `cmd/` reads config, builds a struct, and calls it.
 
@@ -110,7 +112,8 @@ User-facing changes go in `CHANGELOG.md` under `[Unreleased]`. New features also
 | Coverage below 85% | Missing tests | `go tool cover -html=coverage.out` |
 | License check fails | A copyleft dependency was added | `go get pkg@none`, then `task tidy`, then an allowed replacement |
 | `golangci-lint` timeout | The machine is slow | `task lint` |
-| Validate commands fails | A `run*` function is over 35 lines, or an exemption marker has no justification | Move the logic to `internal/` |
+| Validate commands fails | A `run*` function exceeds the limit | Move the logic to `internal/` |
+| Marker has no justification | The exemption lacks a reason | Explain the exception on or next to the marker, or remove it |
 | Go version too old | The installed Go is older than `.go-version` | Install that version or newer. A newer toolchain passes |
 | SBOM scan fails on an old report | `reports/sbom/` is gitignored and can hold a stale CycloneDX file | `task check` regenerates it when it is older than the module |
 
