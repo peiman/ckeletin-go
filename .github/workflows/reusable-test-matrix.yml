@@ -128,6 +128,9 @@ jobs:
           # Go exits successfully when a filter matches nothing or a test skips.
           go test -v -count=1 -run '^TestConformRequiresCurrentDeclarations$' ./test/conformance | tee "$RUNNER_TEMP/conformance.log"
           grep -q '^--- PASS: TestConformRequiresCurrentDeclarations ' "$RUNNER_TEMP/conformance.log"
+          go test -v -count=1 -run '^TestGeneratorRejectsInvalidProof$' ./test/conformance | tee "$RUNNER_TEMP/proof.log"
+          grep -q '^--- PASS: TestGeneratorRejectsInvalidProof ' "$RUNNER_TEMP/proof.log"
+          grep -q -- '--- PASS: TestGeneratorRejectsInvalidProof/control ' "$RUNNER_TEMP/proof.log"
           go test -v -count=1 -run '^TestFrameworkLocalDiff_.*$' ./test/integration | tee "$RUNNER_TEMP/updates.log"
           grep -q '^--- PASS: TestFrameworkLocalDiff_' "$RUNNER_TEMP/updates.log"
 

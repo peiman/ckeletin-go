@@ -15,6 +15,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- The conformance report generator now resolves the project directory and evidence files consistently when Windows uses a short directory name.
+
 - Package validation now reports indirect imports from public packages into private code in the same module. It checks the default and `dev` builds separately.
 
 - Removed a duplicate pattern for negated grep commands in the conformance script. ShellCheck now accepts the command list. The accepted prefixes are unchanged.

@@ -139,7 +139,10 @@ func checkDeclaration(t *testing.T, version, status, proof string, ok bool) {
 // The report generator runs before the live gate. It must refuse broken
 // declarations on its own and leave stdout empty on every refusal.
 func TestGeneratorRejectsInvalidProof(t *testing.T) {
-	dir := t.TempDir()
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "project")
+	require.NoError(t, os.Mkdir(dir, 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(parent, "outside.go"), []byte("package proof\nfunc ExistingTest() {}\n"), 0600))
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "conformance"), 0700))
 	manifest := `{"spec_version":"1.0.0","content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","requirements":[{"id":"A"}]}`
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "conformance", "requirements.json"), []byte(manifest), 0600))
@@ -152,6 +155,7 @@ func TestGeneratorRejectsInvalidProof(t *testing.T) {
 		{"prefix", "violation_tests: [proof.go::Existing]", "Existing"},
 		{"empty symbol", "violation_tests: ['proof.go::']", "proof.go::"},
 		{"directory", "violation_tests: [conformance]", "conformance"},
+		{"outside", "violation_tests: [../outside.go::ExistingTest]", "../outside.go"},
 		{"control", "violation_tests: [proof.go::ExistingTest]", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
