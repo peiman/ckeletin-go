@@ -124,3 +124,63 @@ func TestRunCatalog_JSONAndText(t *testing.T) {
 	require.NoError(t, runCatalog(catalogCmd, nil))
 	assert.Contains(t, tbuf.String(), "Commands:")
 }
+
+func TestCatalogPositionals(t *testing.T) {
+	root := &cobra.Command{Use: "demo"}
+	parent := &cobra.Command{Use: "invoice"}
+	child := &cobra.Command{Use: "validate", Run: func(*cobra.Command, []string) {}}
+	parent.AddCommand(withPositional(child, "id", true))
+	root.AddCommand(parent)
+	require.Error(t, child.ValidateArgs(nil))
+	require.NoError(t, child.ValidateArgs([]string{"123"}))
+	require.Error(t, child.ValidateArgs([]string{"123", "456"}))
+	assert.Equal(t, "validate ID", child.Use)
+	commands := buildCatalog(root).Commands
+	require.Len(t, commands, 1)
+	require.Len(t, commands[0].Commands, 1)
+	args := commands[0].Commands[0].PositionalArgs
+	require.Len(t, args, 1)
+	assert.Equal(t, "id", args[0].Name)
+	assert.True(t, args[0].Required)
+	raw, err := json.Marshal(commands[0].Commands[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"positional_args":[{"name":"id","required":true}]`)
+}
+
+func TestCatalogCompletionChoices(t *testing.T) {
+	require.NoError(t, completionCmd.ValidateArgs(nil))
+	require.Error(t, completionCmd.ValidateArgs([]string{"unknown"}))
+	require.Error(t, completionCmd.ValidateArgs([]string{"bash", "zsh"}))
+	args := catalogPositionals(completionCmd)
+	require.Len(t, args, 1)
+	assert.Equal(t, "shell", args[0].Name)
+	assert.False(t, args[0].Required)
+	require.Equal(t, []string{"bash", "zsh", "fish", "powershell"}, args[0].PossibleValues)
+	for _, shell := range args[0].PossibleValues {
+		require.NoError(t, completionCmd.ValidateArgs([]string{shell}))
+	}
+}
+
+func TestCatalogDoesNotGuessFromUsage(t *testing.T) {
+	cmd := &cobra.Command{Use: "example ID", Args: cobra.NoArgs, Run: func(*cobra.Command, []string) {}}
+	commands := walkCommands([]*cobra.Command{cmd})
+	require.Len(t, commands, 1)
+	raw, err := json.Marshal(commands[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "positional_args")
+	assert.Panics(t, func() { withPositional(cmd, "id", true) })
+}
+
+func TestCatalogDoesNotAdvertiseCompletionDescriptionsAsInput(t *testing.T) {
+	cmd := withPositional(&cobra.Command{
+		Use: "export", ValidArgs: []string{"json\tMachine output", "text"},
+		Annotations: map[string]string{"other": "keep"},
+	}, "format", true)
+	values := catalogPositionals(cmd)[0].PossibleValues
+	assert.Equal(t, []string{"json", "text"}, values)
+	for _, value := range values {
+		require.NoError(t, cmd.ValidateArgs([]string{value}))
+	}
+	require.Error(t, cmd.ValidateArgs([]string{"json\tMachine output"}))
+	assert.Equal(t, "keep", cmd.Annotations["other"])
+}

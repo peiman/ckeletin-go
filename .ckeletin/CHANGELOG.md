@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Added
 
+- Catalog commands can carry ordered positional arguments with names, requiredness and optional choices. The field is omitted for commands without structured metadata.
+
 - Regression tests cover generated project documentation, upstream links and the callable release gate.
 
 - Version comparisons identify the upstream revision. Update results identify the selected commit even when the framework version stays the same. Equal versions no longer imply that the framework files match.
