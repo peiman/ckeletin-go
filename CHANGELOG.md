@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The guide check catches direct provider instructions beside a file reference and accepts neutral text such as `nextCursor`. Other wording still needs review.
+
 - Windows and macOS pull requests now check that the report generator accepts a valid proof and rejects invalid ones.
 
 - Conformance rejects a missing or blank `AGENTS.md`. The guide test runs in a temporary project and leaves the working copy in place. Reviewers assess completeness without requiring specific English headings.
