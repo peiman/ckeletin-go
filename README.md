@@ -280,6 +280,14 @@ Built-in commands: `ping` (demo), `config validate` (file + per-option validatio
 task doctor
 ```
 
+For a command with one positional argument, use
+`withPositional(cmd, "id", true)` in the command layer before registration.
+Pass the bare command name in `Use` and leave `Args` unset. The helper sets
+the help label and validation, and publishes the name and requiredness in
+`positional_args`. Set `ValidArgs` first for a fixed choice list, as in
+`completion`. With custom validators the field is omitted. Check command
+help before assuming a missing field means no arguments.
+
 Add new commands with `task generate:command name=mycommand`. See [Command Reference](docs/commands.md) for details.
 
 ---

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The JSON catalog describes the optional shell for `completion` and lists its accepted values. New projects can register one positional argument with `withPositional`.
+
 ### Changed
 
 - Framework releases run conformance against the current spec before committing or tagging the prepared version. A failed gate restores the previous version and changelog.
