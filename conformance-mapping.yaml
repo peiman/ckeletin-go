@@ -16,8 +16,8 @@
 # When adopting a spec, copy its spec/requirements.json unchanged to
 # conformance/requirements.json, update the mapping and its digest, then run
 # task generate:conformance-report and task conform.
-spec_version: "0.17.1"
-spec_sha256: "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956"
+spec_version: "0.18.0"
+spec_sha256: "5b1b245c4b55d25c1ffa73a0d5dc1bd52f78d9168365d4b3d73eee07f85a07b8"
 
 requirements:
   # ═══════════════════════════════════════════════════════════════
@@ -637,8 +637,8 @@ requirements:
       ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its
       command surface as the data of an OUT-002 success envelope
       (`catalog --output json`), derived from the live cobra command tree
-      (RootCmd) - the same tree the parser uses - so the catalog cannot drift
-      from the actual surface (anti-drift is structural, not tested-in). The
+      (RootCmd). Hidden flags are filtered. The catalog omits optional
+      exclusive_groups, so callers cannot infer flag relationships. The
       shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag),
       matching the cross-implementation contract agreed with ckeletin-rust: the
       required core (long/required/takes_value) is always present and optional
