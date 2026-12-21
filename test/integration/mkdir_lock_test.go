@@ -57,6 +57,17 @@ func TestMkdirLockCheckFlagsMkdirUsedAsLock(t *testing.T) {
 	require.Contains(t, out, "path named like a lock")
 }
 
+func TestMkdirLockCheckPreservesLocationsAcrossSkippedLines(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.yml")
+	body := "steps:\n  - name: prepare\n    run: echo ready; mkdir lock || exit 1\n"
+	require.NoError(t, os.WriteFile(bad, []byte(body), 0o644))
+
+	out, code := runMkdirLock(t, dir, bad)
+	require.Equal(t, 1, code, out)
+	require.Contains(t, out, "bad.yml:3: mkdir failure is used as a lock")
+}
+
 func TestMkdirLockCheckAllowsParentsFollowedByReturn(t *testing.T) {
 	dir := t.TempDir()
 	ok := filepath.Join(dir, "ok.sh")

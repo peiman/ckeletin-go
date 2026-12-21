@@ -19,6 +19,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- The shell lock check now skips lines without `mkdir` before starting Bash subprocesses. This reduces the time spent scanning scripts on Windows.
+
 - The development installer reads actual version defaults from the Taskfile and installs both tools needed by `task test`, including `gocovmerge`. It respects Go's configured binary directory.
 
 - Framework updates preserve the upstream repository and badge in the scaffold writer when applying a consumer name.
