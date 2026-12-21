@@ -41,7 +41,8 @@ fi
 
 # Compare the raw counts before formatting. A displayed percentage can round
 # across the threshold. Go's profile ends each block with NumStmt and Count.
-awk -v min="$MIN_COVERAGE" '
+check_profile() {
+    awk -v min="$MIN_COVERAGE" -v label="$1" '
     NR == 1 { if ($0 != "mode: atomic") { invalid = 1; exit }; next }
     NF < 3 || $(NF-1) !~ /^[0-9]+$/ || $NF !~ /^[0-9]+$/ { invalid = 1; exit }
     { total += $(NF-1); if ($NF > 0) covered += $(NF-1) }
@@ -50,12 +51,23 @@ awk -v min="$MIN_COVERAGE" '
             print "❌ Failed to parse coverage data"
             exit 1
         }
-        printf "📊 Project Coverage: %.1f%% (%d/%d statements)\n", int(1000 * covered / total) / 10, covered, total
+        printf "📊 %s: %.1f%% (%d/%d statements)\n", label, int(1000 * covered / total) / 10, covered, total
         printf "🎯 Minimum Required: %s%%\n", min
         if (100 * covered < min * total) {
             print "❌ Coverage check failed!"
             exit 1
         }
-        print "✅ Coverage check passed!"
     }
-' "$PERPKG_COV"
+    ' "$2"
+}
+
+check_profile "Project Coverage" "$PERPKG_COV"
+
+# Reference-only early warning for the wider profile uploaded by CI. The
+# scaffold removes the mapping. Never substitute this cross-package count
+# for TEST-002 or assume it equals Codecov's independently computed lines.
+if [[ -f conformance-mapping.yaml && -f codecov.yml ]]; then
+    echo "Checking the upload profile including scripts. Verify Codecov line coverage on the commit separately."
+    check_profile "Upload profile" "$COVERAGE_FILE"
+fi
+echo "✅ Coverage check passed!"

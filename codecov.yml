@@ -4,8 +4,8 @@
 coverage:
   status:
     # Overall project coverage
-    # NOTE: .ckeletin/scripts/check-coverage-project.sh (85%) is the
-    # authoritative coverage gate; this target mirrors it for Codecov UI/PRs.
+    # Codecov counts lines. task check also checks the upload profile in
+    # Go statements. Verify both results on the same revision.
     project:
       default:
         target: 85%          # Minimum coverage for entire project
