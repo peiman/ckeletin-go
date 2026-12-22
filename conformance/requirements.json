@@ -1,6 +1,6 @@
 {
-  "spec_version": "0.18.0",
-  "content_sha256": "5b1b245c4b55d25c1ffa73a0d5dc1bd52f78d9168365d4b3d73eee07f85a07b8",
+  "spec_version": "0.19.0",
+  "content_sha256": "dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806",
   "requirements": [
     {
       "id": "CKSPEC-AGENT-001",
@@ -50,7 +50,7 @@
       "verification": "automated",
       "domain": "Agent Readiness",
       "since": "v0.8.0",
-      "modified": "v0.18.0"
+      "modified": "v0.19.0"
     },
     {
       "id": "CKSPEC-AGENT-007",
