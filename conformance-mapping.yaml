@@ -643,14 +643,18 @@ requirements:
       shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag),
       matching the cross-implementation contract agreed with ckeletin-rust: the
       required core (long/required/takes_value) is always present and optional
-      fields (short/description/default) are omitted when absent. Derivation and
-      schema are verified by cmd/catalog_test.go and .ckeletin/pkg/catalog.
+      fields (short/description/default) are omitted when absent.
+      TestCatalogJSONMatchesParser compares emitted JSON paths recursively
+      with available Cobra commands, excluding help. The file removal test
+      checks presence only. Flag completeness still needs separate evidence.
     checks:
       - "test -f cmd/catalog.go"
       - "test -f .ckeletin/pkg/catalog/catalog.go"
       - "grep -q 'MustAddToRoot(catalogCmd)' cmd/catalog.go"
+      - "go test -count=1 ./cmd -run '^TestCatalogJSONMatchesParser$'"
     violation_tests:
       - "test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved"
+      - "cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath"
 
   CKSPEC-AGENT-007:
     title: "Scaffold artifact ownership boundary"

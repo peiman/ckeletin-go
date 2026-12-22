@@ -3,6 +3,9 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/catalog"
@@ -22,9 +25,7 @@ func findGlobal(flags []catalog.Flag, long string) *catalog.Flag {
 	return nil
 }
 
-// TestBuildCatalog_RealCommandTree derives the catalog from the actual RootCmd —
-// the same tree cobra parses — so the anti-drift property is exercised, not just
-// argued: every command the parser knows is in the catalog.
+// Check representative builder details separately from the emitted JSON.
 func TestBuildCatalog_RealCommandTree(t *testing.T) {
 	cat := buildCatalog(RootCmd)
 
@@ -183,4 +184,69 @@ func TestCatalogDoesNotAdvertiseCompletionDescriptionsAsInput(t *testing.T) {
 	}
 	require.Error(t, cmd.ValidateArgs([]string{"json\tMachine output"}))
 	assert.Equal(t, "keep", cmd.Annotations["other"])
+}
+
+func TestViolation_AGENT006_MissingCatalogPath(t *testing.T) {
+	root := &cobra.Command{Use: "demo"}
+	parent := &cobra.Command{Use: "invoice"}
+	parent.AddCommand(&cobra.Command{Use: "validate ID", Run: func(*cobra.Command, []string) {}})
+	root.AddCommand(parent, &cobra.Command{Use: "secret", Hidden: true, Run: func(*cobra.Command, []string) {}})
+	commands := []catalog.Command{{Name: "invoice"}}
+	require.EqualError(t, checkCatalogPaths(root, commands, ""), "missing visible command invoice validate")
+	commands[0].Commands = []catalog.Command{{Name: "validate"}}
+	require.NoError(t, checkCatalogPaths(root, commands, ""))
+}
+
+// Walk Cobra independently of the catalog builder and its inclusion filter.
+func checkCatalogPaths(parent *cobra.Command, commands []catalog.Command, prefix string) error {
+	byName := make(map[string][]catalog.Command, len(commands))
+	for _, command := range commands {
+		if _, exists := byName[command.Name]; exists {
+			return fmt.Errorf("duplicate catalog command %s%s", prefix, command.Name)
+		}
+		byName[command.Name] = command.Commands
+	}
+	for _, child := range parent.Commands() {
+		if child.Name() == "help" || !child.IsAvailableCommand() {
+			continue
+		}
+		path := prefix + child.Name()
+		children, found := byName[child.Name()]
+		if !found {
+			return fmt.Errorf("missing visible command %s", path)
+		}
+		if err := checkCatalogPaths(child, children, path+" "); err != nil {
+			return err
+		}
+		delete(byName, child.Name())
+	}
+	for name := range byName {
+		return fmt.Errorf("unexpected catalog command %s%s", prefix, name)
+	}
+	return nil
+}
+
+func TestCatalogJSONMatchesParser(t *testing.T) {
+	// Isolate global Cobra flags and capture only the CLI's actual stdout.
+	const child = "CKELETIN_TEST_CATALOG_JSON"
+	if os.Getenv(child) == "1" {
+		RootCmd.SetArgs([]string{"--output", "json", "catalog"})
+		require.NoError(t, Execute())
+		os.Exit(0)
+	}
+	home := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCatalogJSONMatchesParser$")
+	cmd.Dir = home
+	cmd.Env = isolateSubprocessEnv(home, child+"=1")
+	stdout, err := cmd.Output()
+	require.NoError(t, err, "%s", stdout)
+	var envelope struct {
+		Status  string          `json:"status"`
+		Command string          `json:"command"`
+		Data    catalog.Catalog `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout, &envelope))
+	require.Equal(t, "success", envelope.Status)
+	require.Equal(t, "catalog", envelope.Command)
+	require.NoError(t, checkCatalogPaths(RootCmd, envelope.Data.Commands, ""))
 }
