@@ -418,7 +418,7 @@
         "grep -q 'MustAddToRoot(catalogCmd)' cmd/catalog.go"
       ],
       "enforcement_level": "script",
-      "evidence": "ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its command surface as the data of an OUT-002 success envelope (`catalog --output json`), derived from the live cobra command tree (RootCmd). Hidden flags are filtered. The catalog omits optional exclusive_groups, so callers cannot infer flag relationships. The shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag), matching the cross-implementation contract agreed with ckeletin-rust: the required core (long/required/takes_value) is always present and optional fields (short/description/default) are omitted when absent. Derivation and schema are verified by cmd/catalog_test.go and .ckeletin/pkg/catalog.\n",
+      "evidence": "ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its command surface as the data of an OUT-002 success envelope (`catalog --output json`), derived from the live cobra command tree (RootCmd). Hidden flags are filtered. The catalog omits optional exclusive_groups and value_count. Flag relationships and total positional counts remain unknown to callers. The shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag), matching the cross-implementation contract agreed with ckeletin-rust: the required core (long/required/takes_value) is always present and optional fields (short/description/default) are omitted when absent. Derivation and schema are verified by cmd/catalog_test.go and .ckeletin/pkg/catalog.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
@@ -936,8 +936,8 @@
     }
   },
   "scope": "declarations",
-  "spec_sha256": "5b1b245c4b55d25c1ffa73a0d5dc1bd52f78d9168365d4b3d73eee07f85a07b8",
-  "spec_version": "0.18.0",
+  "spec_sha256": "dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806",
+  "spec_version": "0.19.0",
   "summary": {
     "declared": 48,
     "deferred": 0,
