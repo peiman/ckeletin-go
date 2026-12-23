@@ -16,8 +16,8 @@
 # When adopting a spec, copy its spec/requirements.json unchanged to
 # conformance/requirements.json, update the mapping and its digest, then run
 # task generate:conformance-report and task conform.
-spec_version: "0.19.0"
-spec_sha256: "dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806"
+spec_version: "0.20.0"
+spec_sha256: "551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1"
 
 requirements:
   # ═══════════════════════════════════════════════════════════════
@@ -702,12 +702,15 @@ requirements:
   CKSPEC-CL-001:
     title: "CHANGELOG.md in repository root"
     status: declared
-    enforcement_level: script
-    evidence: "CHANGELOG.md exists in repository root."
+    enforcement_level: test
+    evidence: >
+      The history check reads CHANGELOG.md at the repository root.
+      A nested changelog cannot substitute for it. Whether maintainers
+      treat the root history as authoritative requires separate evidence.
     checks:
-      - "test -f CHANGELOG.md"
+      - "go test -count=1 -run '^TestChangelog' ./test/conformance"
     violation_tests:
-      - "test/conformance/violation_test.go::TestViolation_CL001_MissingChangelogMd"
+      - "test/conformance/history_test.go::TestChangelogRequiresRoot"
 
   CKSPEC-CL-002:
     title: "Keep a Changelog format"

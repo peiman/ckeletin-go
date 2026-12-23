@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/require"
 )
@@ -36,10 +37,35 @@ func TestPublishedDeclarations(t *testing.T) {
 	}
 }
 
+func checkChangelog(root string) error {
+	body, err := os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		return err
+	}
+	if !utf8.Valid(body) {
+		return errors.New("CHANGELOG.md is not valid UTF-8")
+	}
+	return validateHistory(string(body))
+}
+
 func TestChangelogContract(t *testing.T) {
-	body, err := os.ReadFile(filepath.Join(conformanceRoot(t), "CHANGELOG.md"))
+	require.NoError(t, checkChangelog(conformanceRoot(t)))
+}
+
+func TestChangelogRequiresRoot(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "CHANGELOG.md")
+	valid, err := os.ReadFile(filepath.Join(conformanceRoot(t), "CHANGELOG.md"))
 	require.NoError(t, err)
-	require.NoError(t, validateHistory(string(body)))
+	require.NoError(t, os.Mkdir(filepath.Join(root, "docs"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "docs", "CHANGELOG.md"), valid, 0o600))
+	require.ErrorIs(t, checkChangelog(root), os.ErrNotExist)
+	require.NoError(t, os.WriteFile(path, []byte("  "), 0o600))
+	require.Error(t, checkChangelog(root))
+	require.NoError(t, os.WriteFile(path, append(valid, 0xff), 0o600))
+	require.ErrorContains(t, checkChangelog(root), "UTF-8")
+	require.NoError(t, os.WriteFile(path, valid, 0o600))
+	require.NoError(t, checkChangelog(root))
 }
 
 func TestChangelogRejectsInvalidHistory(t *testing.T) {
