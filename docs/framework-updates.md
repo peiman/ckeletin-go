@@ -16,7 +16,7 @@ This means you get framework improvements (better validation, new scripts, updat
 | `task ckeletin:check-update` | The same comparison, on demand | No |
 | `task ckeletin:check-update format=json` | `current`, `latest`, `update_available` | No |
 | `task ckeletin:update:dry-run` | Preview what would change | No (read-only) |
-| `task ckeletin:update:check-compatibility` | Test if the update builds with your code | No (restores original) |
+| `task ckeletin:update:check-compatibility` | Prepare, build and test an isolated copy | No |
 | `task ckeletin:update` | Apply the update (upstream default branch) | Yes (creates a commit) |
 | `task ckeletin:update version=v0.12.0` | Apply the framework pinned by that git tag | Yes (creates a commit) |
 | `task ckeletin:version` | Show current framework version (`.ckeletin/VERSION`) | No |
@@ -81,9 +81,11 @@ Shows a `git diff --stat` of what would change in `.ckeletin/` without modifying
 task ckeletin:update:check-compatibility
 ```
 
-The task copies the working files into a temporary directory, extracts the candidate framework there, rewrites imports and derived names, tidies modules and builds the copy. The consumer's index, module files and build outputs stay in place.
+The task combines the current working files and the selected framework in a temporary directory. It rewrites imports and names, tidies modules, regenerates configuration constants when present, runs migrations, builds the application and tests the framework packages and scripts. These explicit tests matter because `go build ./...` skips hidden directories and an application may import only part of the framework.
 
-By default this reports the result of `go build ./...`. To require a project check too, set `PREVIEW_TASK` under the existing `includes.ckeletin.vars` in your root `Taskfile.yml`. Keep your other variables. For example, to run your own contract tests:
+A direct update runs these checks too, before replacing any file. Both commands use the updater already installed in your project. Older installations gain this protection only after upgrading.
+
+To require an application test too, set `PREVIEW_TASK` under the existing `includes.ckeletin.vars` in your root `Taskfile.yml`. Keep your other variables. For example, to run your own contract tests:
 
 ```yaml
 includes:
@@ -98,7 +100,7 @@ tasks:
       - go test -count=1 ./internal/contract/...
 ```
 
-Choose one project task that runs without Git metadata. It can group several checks. Both a compatibility preview of an incoming change and a real update run that task against the resolved candidate after building the copy. A missing or failing task stops replacement. A dry run only shows differences. Use trusted tasks and candidates. The temporary directory does not isolate a command from external services or absolute paths.
+Choose one project task that runs without Git metadata. It can group several checks. Both a compatibility preview of an incoming change and a real update run that task against the resolved candidate after the framework tests pass. A missing or failing task stops replacement. A dry run only shows differences. Use trusted tasks and candidates. The temporary directory does not isolate a command from external services or absolute paths.
 
 ### Step 3: Apply the Update
 
@@ -110,20 +112,11 @@ Applies the framework update and creates a single, revertable commit. See the ne
 
 ## What `task ckeletin:update` Does
 
-The update runs in the following order.
-
-1. **Validates environment** — Confirms you're not running on the upstream ckeletin-go repo itself (run `task init` first)
-2. **Sets up remote** — Adds or reuses the `ckeletin-upstream` git remote pointing to `https://github.com/peiman/ckeletin-go.git`
-3. **Fetches upstream** — `git fetch ckeletin-upstream HEAD` (or a specific tag if `version=vX.Y.Z` is set)
-4. **Captures old version** — Records current `.ckeletin/VERSION` for changelog diff
-5. **Replaces the framework tree** — removes `.ckeletin/` and checks out `.ckeletin/` from the fetched commit, so a file that exists only locally is not kept. Nothing outside `.ckeletin/` is checked out
-6. **Rewrites imports** — Runs the AST-based import rewriter to replace the upstream module path with your project's module path (from `go.mod`)
-7. **Replaces derived names** — Rewrites the upstream module path and binary name in framework markdown and YAML, and the binary name plus env-var prefix in `.ckeletin/` Go files including tests, the same way `task init` did. Shell scripts are left unchanged. Go files marked `ckeletin:keep-upstream-names` are left unchanged so the rename tools' fixtures keep the upstream module path.
-8. **Tidies modules** — `go mod tidy` to update `go.mod`/`go.sum` if dependencies changed
-9. Regenerates and formats framework constants and runs migrations. Legacy application JSON files are left for manual review.
-10. Stages only framework files, module files and architecture configuration. Local changes to those project files stop the update before replacement.
-11. Builds the project and runs the framework tests before committing the selected paths. Use `commit=false` to leave the update staged.
-
+1. Check the installed framework against its upstream baseline. Stop on local edits to protected files.
+2. Resolve the requested ref or the upstream default branch to one commit. Use that same commit throughout.
+3. Run the compatibility checks in a disposable copy, including the project task if selected. A failed check stops here and preserves the installed framework and staged work.
+4. Replace the framework tree and repeat the preparation steps in the checkout. The installed updater keeps a private copy of its preparation script during replacement so even a candidate with a different script uses the same steps.
+5. Stage the framework, module files and architecture configuration. Build and verify the actual installation before committing those paths. Use `commit=false` to leave the update staged.
 
 ## Which files can change
 
@@ -162,7 +155,9 @@ This is fundamentally safer than `sed`-based string replacement because it under
 
 ### Detection
 
-A build or framework test failure exits non-zero with the changes staged for inspection. Check `.ckeletin/CHANGELOG.md` and the staged paths. No commit was created. Revert an update commit only if the task actually committed and you have identified that commit.
+A failure in the temporary copy stops the update with `kept=false`. Look for `reason=preflight_failed` or `reason=consumer_gate` and the target revision in the result. Inspect the first failing step before retrying.
+
+A later failure while verifying the actual installation can leave changes staged for inspection. Check `.ckeletin/CHANGELOG.md` and the staged paths. No commit was created. Revert an update commit only if the task actually committed and you have identified that commit.
 
 ### Prevention
 
@@ -172,7 +167,7 @@ Always run compatibility checking first:
 task ckeletin:update:check-compatibility
 ```
 
-This tests the build without committing anything. If it reports incompatibility, review the build errors and `.ckeletin/CHANGELOG.md` before proceeding.
+This tests preparation, the build and framework packages in a copy. If it reports incompatibility, review the build errors and `.ckeletin/CHANGELOG.md` before proceeding.
 
 ## Framework Versioning
 
@@ -189,11 +184,11 @@ The framework version is independent of your project version. It tracks changes 
 The update workflow is designed to be AI-agent-friendly:
 
 - **`task ckeletin:update:dry-run`** is safe to run at any time (read-only)
-- **`task ckeletin:update:check-compatibility`** builds the candidate in a temporary project
+- **`task ckeletin:update:check-compatibility`** prepares and verifies the candidate in a temporary project
 - **`task ckeletin:update`** creates a single revertable commit
 - The entire workflow is deterministic and non-interactive — no prompts, no user input required
 
-An AI agent following the safe update workflow (dry-run → check-compatibility → update) can keep the framework current without human intervention. The result covers the build and the project task you selected.
+An AI agent following the safe update workflow (dry-run → check-compatibility → update) can keep the framework current without human intervention. The result covers preparation, the build, framework tests and any selected project task.
 
 When the framework updates, the AI agent configuration stack (`AGENTS.md` patterns, validation scripts, enforcement rules) improves with it — making the agent more effective over time.
 
@@ -216,7 +211,7 @@ A failure while replacing or preparing the framework prints `CKELETIN_UPDATE_RES
 1. Read the build error output carefully
 2. Check `.ckeletin/CHANGELOG.md` for breaking changes in the latest version
 3. Fix compilation errors in your code to match the new framework API
-4. A failed build leaves an uncommitted update. Inspect the staged changes before undoing any of them. The latest commit may belong to your application.
+4. If the result says `kept=true`, the failed update remains in the checkout. Inspect the staged changes before undoing any of them. The latest commit may belong to your application.
 
 ### Import rewriting missed something
 
@@ -264,19 +259,6 @@ Feature commits record framework notes under `## [Unreleased]` in `.ckeletin/CHA
 ### Does the update commit bypass hooks?
 
 No. `task ckeletin:update` runs the application's hooks. `commit=false` leaves the files staged and does not commit. The old `--no-verify` bypass is gone.
-
-The framework update commit used to bypass pre-commit hooks (`--no-verify`) because:
-
-- The commit is machine-generated with deterministic content
-- The update task runs its own verification (build + tests) after committing
-- User pre-commit hooks (commit message format, secret scanning, etc.) may reject the auto-generated commit message or flag framework files the user doesn't control
-
-If you need pre-commit hooks to run on framework updates, you can amend the commit afterward:
-
-```bash
-task ckeletin:update
-git commit --amend --no-edit  # Re-runs hooks on the same content
-```
 
 ## CI Integration
 

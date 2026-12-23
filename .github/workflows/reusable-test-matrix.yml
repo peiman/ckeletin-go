@@ -134,7 +134,7 @@ jobs:
           go test -v -count=1 -run '^TestFrameworkLocalDiff_.*$' ./test/integration | tee "$RUNNER_TEMP/updates.log"
           grep -q '^--- PASS: TestFrameworkLocalDiff_' "$RUNNER_TEMP/updates.log"
 
-      - uses: peiman/ckeletin/.github/actions/consumer@d6a47daefe816bd690d64e6bdd296d0b4af02afe
+      - uses: peiman/ckeletin/.github/actions/consumer@3b41d4479e76045f0b796dcded03af05030bd759
         if: inputs.consumer
         with:
           suite: native
