@@ -7,9 +7,8 @@
 //
 // `catalog` command — emits the machine-readable command catalog
 // (CKSPEC-AGENT-006), derived from the SAME cobra command tree the parser uses
-// (RootCmd). Because the catalog and the parser read one tree, the catalog
-// cannot drift from the actual command set: anti-drift is structural, not
-// tested-in.
+// (RootCmd). A traversal or rendering change can still omit a command or
+// flag. TestCatalogJSONMatchesParser checks the emitted JSON against Cobra.
 //
 // The Catalog *types* are the framework's shared schema (.ckeletin/pkg/catalog);
 // this file is the cobra-specific walk — the only implementation-dependent part.

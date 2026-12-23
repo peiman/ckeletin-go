@@ -645,8 +645,9 @@ requirements:
       required core (long/required/takes_value) is always present and optional
       fields (short/description/default) are omitted when absent.
       TestCatalogJSONMatchesParser compares emitted JSON paths recursively
-      with available Cobra commands, excluding help. The file removal test
-      checks presence only. Flag completeness still needs separate evidence.
+      with available Cobra commands, excluding help. It checks visible global
+      and local flags at their own paths, including requiredness and value
+      consumption. The file removal test checks presence only.
     checks:
       - "test -f cmd/catalog.go"
       - "test -f .ckeletin/pkg/catalog/catalog.go"
@@ -655,6 +656,7 @@ requirements:
     violation_tests:
       - "test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved"
       - "cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath"
+      - "cmd/catalog_test.go::TestViolation_AGENT006_MissingLocalFlag"
 
   CKSPEC-AGENT-007:
     title: "Scaffold artifact ownership boundary"

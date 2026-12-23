@@ -419,12 +419,13 @@
         "go test -count=1 ./cmd -run '^TestCatalogJSONMatchesParser$'"
       ],
       "enforcement_level": "script",
-      "evidence": "ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its command surface as the data of an OUT-002 success envelope (`catalog --output json`), derived from the live cobra command tree (RootCmd). Hidden flags are filtered. The catalog omits optional exclusive_groups and value_count. Flag relationships and total positional counts remain unknown to callers. The shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag), matching the cross-implementation contract agreed with ckeletin-rust: the required core (long/required/takes_value) is always present and optional fields (short/description/default) are omitted when absent. TestCatalogJSONMatchesParser compares emitted JSON paths recursively with available Cobra commands, excluding help. The file removal test checks presence only. Flag completeness still needs separate evidence.\n",
+      "evidence": "ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its command surface as the data of an OUT-002 success envelope (`catalog --output json`), derived from the live cobra command tree (RootCmd). Hidden flags are filtered. The catalog omits optional exclusive_groups and value_count. Flag relationships and total positional counts remain unknown to callers. The shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag), matching the cross-implementation contract agreed with ckeletin-rust: the required core (long/required/takes_value) is always present and optional fields (short/description/default) are omitted when absent. TestCatalogJSONMatchesParser compares emitted JSON paths recursively with available Cobra commands, excluding help. It checks visible global and local flags at their own paths, including requiredness and value consumption. The file removal test checks presence only.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved",
-        "cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath"
+        "cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath",
+        "cmd/catalog_test.go::TestViolation_AGENT006_MissingLocalFlag"
       ]
     },
     "CKSPEC-AGENT-007": {

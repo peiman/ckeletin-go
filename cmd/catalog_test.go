@@ -186,36 +186,120 @@ func TestCatalogDoesNotAdvertiseCompletionDescriptionsAsInput(t *testing.T) {
 	assert.Equal(t, "keep", cmd.Annotations["other"])
 }
 
+// Pointers distinguish an omitted JSON boolean from an explicit false.
+type emittedFlag struct {
+	Long       string
+	Required   *bool
+	TakesValue *bool `json:"takes_value"`
+}
+
+type emittedCommand struct {
+	Name     string
+	Commands []emittedCommand
+	Flags    []emittedFlag
+}
+
 func TestViolation_AGENT006_MissingCatalogPath(t *testing.T) {
 	root := &cobra.Command{Use: "demo"}
 	parent := &cobra.Command{Use: "invoice"}
 	parent.AddCommand(&cobra.Command{Use: "validate ID", Run: func(*cobra.Command, []string) {}})
 	root.AddCommand(parent, &cobra.Command{Use: "secret", Hidden: true, Run: func(*cobra.Command, []string) {}})
-	commands := []catalog.Command{{Name: "invoice"}}
+	commands := []emittedCommand{{Name: "invoice"}}
 	require.EqualError(t, checkCatalogPaths(root, commands, ""), "missing visible command invoice validate")
-	commands[0].Commands = []catalog.Command{{Name: "validate"}}
+	commands[0].Commands = []emittedCommand{{Name: "validate"}}
 	require.NoError(t, checkCatalogPaths(root, commands, ""))
 }
 
+func TestViolation_AGENT006_MissingLocalFlag(t *testing.T) {
+	root := &cobra.Command{Use: "demo"}
+	for _, name := range []string{"customer", "invoice"} {
+		parent := &cobra.Command{Use: name}
+		child := &cobra.Command{Use: "validate", Run: func(*cobra.Command, []string) {}}
+		child.Flags().String("label", "", "")
+		require.NoError(t, child.MarkFlagRequired("label"))
+		child.Flags().Bool("secret", false, "")
+		require.NoError(t, child.Flags().MarkHidden("secret"))
+		parent.AddCommand(child)
+		root.AddCommand(parent)
+	}
+	yes, no := true, false
+	flag := emittedFlag{Long: "label", Required: &yes, TakesValue: &yes}
+	commands := []emittedCommand{
+		{Name: "customer", Commands: []emittedCommand{{Name: "validate", Flags: []emittedFlag{flag}}}},
+		{Name: "invoice", Commands: []emittedCommand{{Name: "validate"}}},
+	}
+	leaf := &commands[1].Commands[0]
+	for _, tc := range []struct {
+		flags  []emittedFlag
+		reason string
+	}{
+		{nil, "missing flag"},
+		{[]emittedFlag{flag, flag}, "duplicate flag"},
+		{[]emittedFlag{{Long: "label", Required: &no, TakesValue: &yes}}, "expected required=true"},
+		{[]emittedFlag{{Long: "label", Required: &yes, TakesValue: &no}}, "expected takes_value=true"},
+	} {
+		leaf.Flags = tc.flags
+		require.EqualError(t, checkCatalogPaths(root, commands, ""), "invoice validate --label: "+tc.reason)
+	}
+	leaf.Flags = []emittedFlag{flag}
+	require.NoError(t, checkCatalogPaths(root, commands, ""))
+}
+
+func checkCatalogFlags(set *pflag.FlagSet, flags []emittedFlag, path string) error {
+	var mismatch error
+	set.VisitAll(func(f *pflag.Flag) {
+		if mismatch != nil || f.Hidden || f.Name == "help" || f.Name == "version" {
+			return
+		}
+		label := path + " --" + f.Name
+		var match *emittedFlag
+		for i := range flags {
+			if flags[i].Long != f.Name {
+				continue
+			}
+			if match != nil {
+				mismatch = fmt.Errorf("%s: duplicate flag", label)
+				return
+			}
+			match = &flags[i]
+		}
+		annotation := f.Annotations[cobra.BashCompOneRequiredFlag]
+		required := len(annotation) > 0 && annotation[0] == "true"
+		takesValue := f.NoOptDefVal == ""
+		switch {
+		case match == nil:
+			mismatch = fmt.Errorf("%s: missing flag", label)
+		case match.Required == nil || *match.Required != required:
+			mismatch = fmt.Errorf("%s: expected required=%t", label, required)
+		case match.TakesValue == nil || *match.TakesValue != takesValue:
+			mismatch = fmt.Errorf("%s: expected takes_value=%t", label, takesValue)
+		}
+	})
+	return mismatch
+}
+
 // Walk Cobra independently of the catalog builder and its inclusion filter.
-func checkCatalogPaths(parent *cobra.Command, commands []catalog.Command, prefix string) error {
-	byName := make(map[string][]catalog.Command, len(commands))
+func checkCatalogPaths(parent *cobra.Command, commands []emittedCommand, prefix string) error {
+	byName := make(map[string]emittedCommand, len(commands))
 	for _, command := range commands {
 		if _, exists := byName[command.Name]; exists {
 			return fmt.Errorf("duplicate catalog command %s%s", prefix, command.Name)
 		}
-		byName[command.Name] = command.Commands
+		byName[command.Name] = command
 	}
 	for _, child := range parent.Commands() {
 		if child.Name() == "help" || !child.IsAvailableCommand() {
 			continue
 		}
 		path := prefix + child.Name()
-		children, found := byName[child.Name()]
+		entry, found := byName[child.Name()]
 		if !found {
 			return fmt.Errorf("missing visible command %s", path)
 		}
-		if err := checkCatalogPaths(child, children, path+" "); err != nil {
+		if err := checkCatalogFlags(child.LocalNonPersistentFlags(), entry.Flags, path); err != nil {
+			return err
+		}
+		if err := checkCatalogPaths(child, entry.Commands, path+" "); err != nil {
 			return err
 		}
 		delete(byName, child.Name())
@@ -241,12 +325,16 @@ func TestCatalogJSONMatchesParser(t *testing.T) {
 	stdout, err := cmd.Output()
 	require.NoError(t, err, "%s", stdout)
 	var envelope struct {
-		Status  string          `json:"status"`
-		Command string          `json:"command"`
-		Data    catalog.Catalog `json:"data"`
+		Status  string `json:"status"`
+		Command string `json:"command"`
+		Data    struct {
+			Commands    []emittedCommand
+			GlobalFlags []emittedFlag `json:"global_flags"`
+		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(stdout, &envelope))
 	require.Equal(t, "success", envelope.Status)
 	require.Equal(t, "catalog", envelope.Command)
+	require.NoError(t, checkCatalogFlags(RootCmd.PersistentFlags(), envelope.Data.GlobalFlags, "global"))
 	require.NoError(t, checkCatalogPaths(RootCmd, envelope.Data.Commands, ""))
 }
