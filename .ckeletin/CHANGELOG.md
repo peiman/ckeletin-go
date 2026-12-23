@@ -19,6 +19,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- A compatibility check could pass even when configuration generation or framework tests would fail during installation. Preview and direct updates now run these steps in a copy before replacement. The installed updater provides this protection after upgrading.
+
 - The shell lock check now skips lines without `mkdir` before starting Bash subprocesses. This reduces the time spent scanning scripts on Windows.
 
 - The development installer reads actual version defaults from the Taskfile and installs both tools needed by `task test`, including `gocovmerge`. It respects Go's configured binary directory.

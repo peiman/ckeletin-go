@@ -314,12 +314,12 @@ Your project code and the framework layer are independent:
 
 ```bash
 task ckeletin:update:dry-run             # Preview changes (safe)
-task ckeletin:update:check-compatibility # Build and run the selected project task
+task ckeletin:update:check-compatibility # Prepare, build and test in a temporary copy
 task ckeletin:update                     # Apply update (creates a commit)
 task ckeletin:update discard_local=1     # Discard a committed local framework edit
 ```
 
-Set [`PREVIEW_TASK`](docs/framework-updates.md#step-2-check-compatibility) to require a project task in the temporary copy before replacement. The default preview builds the candidate.
+Set [`PREVIEW_TASK`](docs/framework-updates.md#step-2-check-compatibility) to require a project task in the temporary copy before replacement. The default preview prepares the candidate, builds the application and tests the framework.
 
 A local edit under `.ckeletin/` stops the update until you keep it or pass `discard_local=1` for a committed difference. Uncommitted changes always stop. Project defaults live in `internal/projectdefaults/ckeletin-project.toml`, outside the framework tree.
 
