@@ -5,9 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/peiman/ckeletin-go/internal/xdg"
@@ -726,46 +728,50 @@ func TestTimingHistory_Save_WritesToCorrectPath(t *testing.T) {
 }
 
 func TestTimingHistory_Save_ErrorOnReadOnlyDir(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("skipping on Windows: file permissions work differently")
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("requires Unix permissions without root privileges")
 	}
+	setupTimingTestEnv(t)
+	path := timingFilePath()
+	dir := filepath.Dir(path)
+	require.NoError(t, os.MkdirAll(dir, 0o750))
+	require.NoError(t, os.WriteFile(path, []byte("{}"), 0o600))
+	require.NoError(t, os.Chmod(dir, 0o500))
+	t.Cleanup(func() { require.NoError(t, os.Chmod(dir, 0o750)) })
 
-	tmpDir := t.TempDir()
-
-	// Create a directory, put a file in it, then make the dir read-only
-	cacheDir := filepath.Join(tmpDir, "readonly-cache", "ckeletin-go-test")
-	err := os.MkdirAll(cacheDir, 0o750)
+	new(timingHistory).save()
+	data, err := os.ReadFile(path)
 	require.NoError(t, err)
+	assert.Equal(t, "{}", string(data))
+}
 
-	// Write a file we can't overwrite by making the directory read-only
-	testFile := filepath.Join(cacheDir, "check-timings.json")
-	err = os.WriteFile(testFile, []byte("{}"), 0o600)
-	require.NoError(t, err)
-
-	// Make parent directory read-only so we can't write the file
-	parentDir := filepath.Join(tmpDir, "readonly-cache", "ckeletin-go-test")
-	err = os.Chmod(parentDir, 0o444)
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		// Restore permissions for cleanup
-		os.Chmod(parentDir, 0o750)
+func TestTimingHistory_Save_SameTimestamp(t *testing.T) {
+	setupTimingTestEnv(t)
+	path := timingFilePath()
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+	// Freeze time so a competing writer owns the exact name a timestamp would select.
+	synctest.Test(t, func(t *testing.T) {
+		other := path + ".tmp." + strconv.FormatInt(time.Now().UnixNano(), 10)
+		require.NoError(t, os.WriteFile(other, []byte("in progress"), 0o600))
+		history := &timingHistory{Checks: map[string]*checkTiming{"test": {RunCount: 3}}}
+		history.save()
+		require.Equal(t, history.Checks, loadTimingHistory().Checks)
+		data, err := os.ReadFile(other)
+		require.NoError(t, err)
+		assert.Equal(t, "in progress", string(data))
 	})
+}
 
-	// Directly save with this known path would fail -
-	// but since we can't easily override timingFilePath(), we verify that
-	// save() handles failures gracefully (logs but doesn't panic).
-	// The key is that save() has the error handling code paths.
-	th := &timingHistory{
-		Checks: map[string]*checkTiming{
-			"test": {AvgDuration: 1 * time.Second, LastDuration: 1 * time.Second, RunCount: 1},
-		},
-	}
-
-	// This won't actually trigger the error path since it writes to the XDG path,
-	// but we verify save() doesn't panic with a valid timingHistory
-	assert.NotPanics(t, func() {
-		th.save()
-	})
+func TestTimingHistory_Save_RenameFailure(t *testing.T) {
+	setupTimingTestEnv(t)
+	path := timingFilePath()
+	require.NoError(t, os.MkdirAll(path, 0o750))
+	new(timingHistory).save()
+	entries, err := os.ReadDir(filepath.Dir(path))
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.True(t, entries[0].IsDir())
+	assert.Equal(t, filepath.Base(path), entries[0].Name())
 }
 
 func TestTimingHistory_Save_AtomicWrite(t *testing.T) {
@@ -785,11 +791,10 @@ func TestTimingHistory_Save_AtomicWrite(t *testing.T) {
 		_, err := os.Stat(path)
 		require.NoError(t, err, "timing file should exist after save")
 
-		// The temp file should NOT persist
-		tmpFile := path + ".tmp"
-		_, err = os.Stat(tmpFile)
-		assert.True(t, os.IsNotExist(err),
-			"temp file %s should not exist after successful atomic write", tmpFile)
+		entries, err := os.ReadDir(filepath.Dir(path))
+		require.NoError(t, err)
+		require.Len(t, entries, 1)
+		assert.Equal(t, filepath.Base(path), entries[0].Name())
 	})
 
 	t.Run("data is correctly written via atomic pattern", func(t *testing.T) {
