@@ -119,6 +119,15 @@ jobs:
           fi
           echo "$INSTALL_DIR" >> "$GITHUB_PATH"
 
+      - name: Verify concurrent timing saves on Windows
+        if: inputs.consumer && runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -v -count=1 -run '^TestTimingHistory_(Save_SameTimestamp|Concurrency)$' ./internal/check | tee "$RUNNER_TEMP/timing.log"
+          grep -q '^--- PASS: TestTimingHistory_Save_SameTimestamp ' "$RUNNER_TEMP/timing.log"
+          grep -q -- '--- PASS: TestTimingHistory_Concurrency/concurrent_save_does_not_panic ' "$RUNNER_TEMP/timing.log"
+
       - name: Verify the updater and offline conformance fixture
         if: inputs.consumer
         shell: bash

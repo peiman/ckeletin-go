@@ -2,7 +2,7 @@ package check
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -65,28 +65,26 @@ func (th *timingHistory) save() {
 		return
 	}
 
-	// Ensure directory exists
-	dir := filepath.Dir(timingFilePath())
+	path := timingFilePath()
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		log.Debug().Err(err).Str("dir", dir).Msg("Failed to create timing history directory")
 		return
 	}
 
-	// Atomic write: write to temp file in same directory, then rename.
-	// os.Rename is atomic on most filesystems, so readers will either see
-	// the old complete file or the new complete file, never a partial write.
-	// Use a unique temp name to avoid Windows file locking on concurrent writes.
-	path := timingFilePath()
-	tmpFile := fmt.Sprintf("%s.tmp.%d", path, time.Now().UnixNano())
-	if err := os.WriteFile(tmpFile, data, 0o600); err != nil {
-		log.Debug().Err(err).Msg("Failed to write temp timing file")
+	// Concurrent saves can share a timestamp. Reserve a private file in the
+	// destination directory and close it before renaming it on Windows.
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp.*")
+	if err != nil {
+		log.Debug().Err(err).Msg("Failed to create temp timing file")
 		return
 	}
-	if err := os.Rename(tmpFile, path); err != nil {
-		if removeErr := os.Remove(tmpFile); removeErr != nil {
-			log.Debug().Err(removeErr).Str("file", tmpFile).Msg("Failed to clean up temp timing file")
-		}
-		log.Debug().Err(err).Msg("Failed to rename timing file")
+	_, writeErr := tmp.Write(data)
+	if err = errors.Join(writeErr, tmp.Close()); err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		log.Debug().Err(errors.Join(err, os.Remove(tmp.Name()))).Msg("Failed to save timing history")
 	}
 }
 
