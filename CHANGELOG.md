@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Projects without `internal/config/commands` can regenerate framework keys and schemas. If the package exists, a broken import still stops generation and the update preview.
+
 - Concurrent checks save timing history through separate temporary files. On Windows, writers that shared a timestamp could lose the entire history.
 
 - The guide check catches direct provider instructions beside a file reference and accepts neutral text such as `nextCursor`. Other wording still needs review.

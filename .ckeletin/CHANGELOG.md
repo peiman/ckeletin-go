@@ -19,6 +19,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Projects without `internal/config/commands` can regenerate framework keys and schemas. If the package exists, a broken import still stops generation and the update preview.
+
 - A compatibility check could pass even when configuration generation or framework tests would fail during installation. Preview and direct updates now run these steps in a copy before replacement. The installed updater provides this protection after upgrading.
 
 - The shell lock check now skips lines without `mkdir` before starting Bash subprocesses. This reduces the time spent scanning scripts on Windows.

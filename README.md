@@ -319,6 +319,8 @@ task ckeletin:update                     # Apply update (creates a commit)
 task ckeletin:update discard_local=1     # Discard a committed local framework edit
 ```
 
+Projects with [only framework settings](docs/framework-updates.md#projects-without-command-options) can omit `internal/config/commands`. If present, the package must compile.
+
 Set [`PREVIEW_TASK`](docs/framework-updates.md#step-2-check-compatibility) to require a project task in the temporary copy before replacement. The default preview prepares the candidate, builds the application and tests the framework.
 
 A local edit under `.ckeletin/` stops the update until you keep it or pass `discard_local=1` for a committed difference. Uncommitted changes always stop. Project defaults live in `internal/projectdefaults/ckeletin-project.toml`, outside the framework tree.
