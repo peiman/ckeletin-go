@@ -118,6 +118,18 @@ Applies the framework update and creates a single, revertable commit. See the ne
 4. Replace the framework tree and repeat the preparation steps in the checkout. The installed updater keeps a private copy of its preparation script during replacement so even a candidate with a different script uses the same steps.
 5. Stage the framework, module files and architecture configuration. Build and verify the actual installation before committing those paths. Use `commit=false` to leave the update staged.
 
+### Projects without command options
+
+A project that uses only framework settings can omit `internal/config/commands`.
+The constants and schema generators still load the framework registry.
+If the path exists, Go must be able to import the package. Fix a broken
+registration before retrying. An empty directory with no buildable Go files
+also fails the import.
+
+The application must still build and the framework tests must pass with the
+project's dependencies. A missing dependency is a separate failure. Review
+the diagnostic before changing your module files.
+
 ## Which files can change
 
 | May change | Preserved |
