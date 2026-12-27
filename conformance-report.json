@@ -169,18 +169,16 @@
     },
     {
       "id": "CKSPEC-ENF-003",
-      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "reason": "review whether stronger enforcement than test is feasible",
       "signals": [
-        "review-enforcement",
-        "missing-violation-test"
+        "review-enforcement"
       ]
     },
     {
       "id": "CKSPEC-ENF-004",
-      "reason": "review whether stronger enforcement than script is feasible; no violation test is named",
+      "reason": "review whether stronger enforcement than test is feasible",
       "signals": [
-        "review-enforcement",
-        "missing-violation-test"
+        "review-enforcement"
       ]
     },
     {
@@ -612,7 +610,7 @@
     "CKSPEC-ENF-001": {
       "checks": [],
       "enforcement_level": "honor-system",
-      "evidence": "ADR-014 enforcement audit: 12/14 ADRs fully automated, 1 partial (ADR-008 GoReleaser), 1 honor system (ADR-007 Bubble Tea). 23 automated checks run via task check. Enforcement coverage is verified by human review of the audit table, not a targeted check.\n",
+      "evidence": "ADR-014 lists the enforcement mechanism and remaining gaps for each framework decision. Review whether more can be automated.\n",
       "status": "declared",
       "violation_evidence": "Meta-requirement: the project must prefer automated enforcement. Its satisfaction is the aggregate of the other requirements' enforcement levels (tracked in the ADR-014 audit table and surfaced by the conform report's automated-vs-analysis split), assessed at review rather than by one check.\n",
       "violation_tests": []
@@ -630,23 +628,27 @@
     },
     "CKSPEC-ENF-003": {
       "checks": [
-        "grep -qiE 'gap|honor.system|partial' .ckeletin/docs/adr/014-adr-enforcement-policy.md"
+        "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "ADR-014 enforcement audit table documents gaps explicitly. ADR-007: honor system. ADR-008: partial. Gap documentation is verified by human review of the audit table.\n",
+      "enforcement_level": "test",
+      "evidence": "The framework audit check requires a gap for every partial or honor-system row. Review whether each explanation describes the remaining work and why it cannot be automated.\n",
       "status": "declared",
-      "violation_evidence": "If ADR-014 stops documenting gaps, the grep check fails.\n",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/audit_test.go::TestEnforcementAuditInventory"
+      ]
     },
     "CKSPEC-ENF-004": {
       "checks": [
-        "grep -qiE 'audit table|enforcement.*audit' .ckeletin/docs/adr/014-adr-enforcement-policy.md"
+        "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
       ],
-      "enforcement_level": "script",
-      "evidence": "ADR-014 contains living enforcement audit table tracking all 14 ADRs with enforcement mechanism, status, and gaps. Table existence verified by review.\n",
+      "enforcement_level": "test",
+      "evidence": "TestEnforcementAudit compares the numbered framework ADR files with ADR-014 by ID and checks mechanisms, statuses and outstanding gaps. Review whether the listed mechanisms actually enforce each decision.\n",
       "status": "declared",
-      "violation_evidence": "If the ADR-014 audit table is removed, the grep check fails.\n",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        "test/conformance/audit_test.go::TestEnforcementAuditInventory"
+      ]
     },
     "CKSPEC-ENF-005": {
       "checks": [
