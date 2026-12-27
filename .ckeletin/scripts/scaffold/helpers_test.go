@@ -238,6 +238,25 @@ func TestResetLicense(t *testing.T) {
 }
 
 func TestReplaceInTextFiles(t *testing.T) {
+	t.Run("rename the audit default in the root schema only", func(t *testing.T) {
+		root := t.TempDir()
+		template := `{"default":"<user-state>/ckeletin-go/logs/app.log"}`
+		schema := filepath.Join(root, "config.schema.json")
+		data := filepath.Join(root, "data.json")
+		for _, path := range []string{schema, data} {
+			require.NoError(t, os.WriteFile(path, []byte(template), 0o600))
+		}
+		count, err := replaceInTextFiles(root, []StringReplacement{{Old: "ckeletin-go", New: "atlas"}})
+		require.NoError(t, err)
+		require.Equal(t, 1, count)
+		got, err := os.ReadFile(schema)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"default":"<user-state>/atlas/logs/app.log"}`, string(got))
+		got, err = os.ReadFile(data)
+		require.NoError(t, err)
+		assert.Equal(t, template, string(got))
+	})
+
 	t.Run("replaces patterns in markdown files", func(t *testing.T) {
 		tmpDir := t.TempDir()
 

@@ -12,6 +12,7 @@ import (
 func writeConsumerFiles(name string) error {
 	readme := fmt.Sprintf("# %s\n\n", name) +
 		"Run `go run . --help` to explore the CLI. Use `task build` to build it and `task check` to validate changes.\n\n" +
+		fmt.Sprintf("Audit logs default to `%s/logs/app.log` under `$XDG_STATE_HOME` (fallback `~/.local/state`) or `%%LOCALAPPDATA%%` on Windows. Use `--log-file-path` to choose another file.\n\n", name) +
 		"See [AGENTS.md](AGENTS.md) for the application layout and [framework updates](docs/framework-updates.md) for upgrade instructions.\n\n" +
 		"[![Built with ckeletin-go](logo/built-with-ckeletin-go.svg)](https://github.com/peiman/ckeletin-go)\n"
 	const updates = "# Framework updates\n\n" +
