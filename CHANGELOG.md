@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The conformance check compares the framework audit with the numbered decisions and flags missing enforcement details.
+
 - The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
 
 - The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.

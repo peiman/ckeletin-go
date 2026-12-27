@@ -87,7 +87,7 @@ task check         → Single gateway that catches all violations
 
 - **Determinism**: `task test` always runs the right flags. Agents don't guess `go test -race -coverprofile=... -count=1 ./...`
 - **Architectural memory**: ADRs explain *why* patterns exist, preventing agents from optimizing away guardrails they don't understand
-- **Automated enforcement**: 14 ADRs, each with machine-checkable validation. No honor system
+- **Enforcement** is tracked in the [framework audit](.ckeletin/docs/adr/014-adr-enforcement-policy.md#enforcement-audit), including decisions that still need human judgment.
 - **Framework evolution**: `task ckeletin:update` improves the AI configuration alongside everything else
 
 ### Using With AI Agents

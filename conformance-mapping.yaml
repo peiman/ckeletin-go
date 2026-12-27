@@ -133,10 +133,8 @@ requirements:
     status: declared
     enforcement_level: honor-system
     evidence: >
-      ADR-014 enforcement audit: 12/14 ADRs fully automated,
-      1 partial (ADR-008 GoReleaser), 1 honor system (ADR-007 Bubble Tea).
-      23 automated checks run via task check. Enforcement coverage is
-      verified by human review of the audit table, not a targeted check.
+      ADR-014 lists the enforcement mechanism and remaining gaps for
+      each framework decision. Review whether more can be automated.
     checks: []
     violation_tests: []
     violation_evidence: >
@@ -168,30 +166,28 @@ requirements:
   CKSPEC-ENF-003:
     title: "Document enforcement gaps"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      ADR-014 enforcement audit table documents gaps explicitly.
-      ADR-007: honor system. ADR-008: partial. Gap documentation
-      is verified by human review of the audit table.
+      The framework audit check requires a gap for every partial or
+      honor-system row. Review whether each explanation describes the
+      remaining work and why it cannot be automated.
     checks:
-      - "grep -qiE 'gap|honor.system|partial' .ckeletin/docs/adr/014-adr-enforcement-policy.md"
-    violation_tests: []
-    violation_evidence: >
-      If ADR-014 stops documenting gaps, the grep check fails.
+      - "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
+    violation_tests:
+      - "test/conformance/audit_test.go::TestEnforcementAuditInventory"
 
   CKSPEC-ENF-004:
     title: "Enforcement audit table"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      ADR-014 contains living enforcement audit table tracking
-      all 14 ADRs with enforcement mechanism, status, and gaps.
-      Table existence verified by review.
+      TestEnforcementAudit compares the numbered framework ADR files with
+      ADR-014 by ID and checks mechanisms, statuses and outstanding gaps.
+      Review whether the listed mechanisms actually enforce each decision.
     checks:
-      - "grep -qiE 'audit table|enforcement.*audit' .ckeletin/docs/adr/014-adr-enforcement-policy.md"
-    violation_tests: []
-    violation_evidence: >
-      If the ADR-014 audit table is removed, the grep check fails.
+      - "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
+    violation_tests:
+      - "test/conformance/audit_test.go::TestEnforcementAuditInventory"
 
   CKSPEC-ENF-005:
     title: "Conformance mapping completeness"

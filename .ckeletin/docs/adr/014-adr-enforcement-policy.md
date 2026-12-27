@@ -5,7 +5,7 @@ Accepted
 
 ## Context
 
-The project has 14 ADRs covering architecture, code quality, and workflow decisions. Enforcement varies widely: some ADRs have multiple automated validators (`task validate:*` scripts, semgrep rules, linter checks), while others rely purely on developer discipline (honor system).
+Framework ADRs cover architecture, code quality, and workflow decisions. Enforcement varies widely: some ADRs have multiple automated validators (`task validate:*` scripts, semgrep rules, linter checks), while others rely purely on developer discipline (honor system).
 
 Inconsistent enforcement means architectural decisions silently erode over time. Developers may not even know a rule exists if nothing prevents them from breaking it.
 
@@ -39,7 +39,12 @@ This section documents how the ADR is enforced, which tools run, and what gaps r
 
 ### 4. A living enforcement audit table tracks status
 
-The table below is the single source of truth for enforcement coverage.
+The table below tracks the numbered framework decisions in this directory.
+In the ckeletin-go reference repository, run
+`go test -count=1 -run '^TestEnforcementAudit' ./test/conformance` to
+compare the rows with the files. Generated projects omit this test.
+Review each mechanism and gap when changing a decision.
+A matching row cannot establish that the tool enforces the rule.
 
 ## Enforcement Audit
 
@@ -59,7 +64,7 @@ The table below is the single source of truth for enforcement coverage.
 | 011 | License compliance | `check:license` (dual-tool) | Full | — |
 | 012 | Dev build tags | `validate:dev-build-tags` | Full | — |
 | 013 | Structured output | `validate:output` | Full | — |
-| 014 | Enforcement policy | This ADR + audit table | Meta | — |
+| 014 | Enforcement policy | TestEnforcementAudit | Partial | Review whether the listed mechanisms actually enforce each decision |
 | 015 | JSON rendering boundary | `validate:layering` and renderer dependency and compatibility tests | Full | — |
 
 ## Consequences
