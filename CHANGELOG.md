@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Default audit logs now use per-user application state, so commands work in read-only directories. Explicit destinations still take precedence. Existing logs stay where they are.
+
 - Projects without `internal/config/commands` can regenerate framework keys and schemas. If the package exists, a broken import still stops generation and the update preview.
 
 - Concurrent checks save timing history through separate temporary files. On Windows, writers that shared a timestamp could lose the entire history.

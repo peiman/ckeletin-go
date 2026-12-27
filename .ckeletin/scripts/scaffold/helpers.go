@@ -161,7 +161,7 @@ type StringReplacement struct {
 }
 
 // replaceInTextFiles walks the project tree and applies string replacements
-// sequentially in text files (.md, .yml, .yaml). It skips .git, vendor,
+// sequentially in docs, YAML files and the root configuration schema. It skips .git, vendor,
 // dist, and .task directories. Replacements are applied in slice order,
 // so callers should list most-specific patterns first to prevent shorter
 // patterns from corrupting longer ones' match targets.
@@ -184,7 +184,7 @@ func replaceInTextFiles(root string, replacements []StringReplacement) (int, err
 
 		// Only process text files we care about
 		ext := strings.ToLower(filepath.Ext(path))
-		if ext != ".md" && ext != ".yml" && ext != ".yaml" {
+		if ext != ".md" && ext != ".yml" && ext != ".yaml" && path != filepath.Join(root, "config.schema.json") {
 			return nil
 		}
 

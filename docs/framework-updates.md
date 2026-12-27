@@ -8,6 +8,30 @@ ckeletin-go separates your project code from the framework layer. The `.ckeletin
 
 This means you get framework improvements (better validation, new scripts, updated ADRs, improved AI agent configuration) without merge conflicts in your business logic.
 
+## Moving audit logs to user state
+
+The framework registry now selects a per-user audit path. Applications that
+apply registry defaults to root flags inherit it even if the original flag
+registration in `cmd/root.go` still mentions `./logs`. Check the effective
+`--log-file-path` in the rebuilt command's help. Existing files are left in
+place. To retain an explicit path, set `app.log.file_path` in project defaults.
+
+The updater preserves application tests. If `main_test.go` checks the old path,
+adapt the subprocess tests in the application before enabling a preview gate
+that runs them. For an application named `demo`:
+
+1. In `isolateSubprocessEnv`, append `"XDG_STATE_HOME="+filepath.Join(dir, "state")`
+   and `"LOCALAPPDATA="+filepath.Join(dir, "state")`.
+2. Expect `filepath.Join("state", "demo", "logs", "app.log")` under the temporary
+   home. In the unwritable case, block `state` with a file instead of `logs`.
+3. Pass `"--output", mode` in both audit failure tests so a JSON project default
+   cannot change the text case. Run `go test -count=1 -run '^TestRun_.*Audit' .`
+   and then `task check`.
+
+If the updater reports a local difference at the same framework version,
+inspect the diff and use a versioned release. Do not discard local changes
+to force this migration.
+
 ## Quick Reference
 
 | Command | Purpose | Modifies files? |

@@ -381,6 +381,13 @@ func TestInit_FileLoggingEnabledButUnopenable_FailsClosed(t *testing.T) {
 		skip    func(t *testing.T)
 	}{
 		{
+			name: "invalid log destination",
+			badPath: func(t *testing.T) string {
+				t.Helper()
+				return "../invalid.log"
+			},
+		},
+		{
 			name: "directory creation fails (path component is a file)",
 			badPath: func(t *testing.T) string {
 				t.Helper()

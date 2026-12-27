@@ -54,7 +54,7 @@ const UserOutputMessage = "user output"
 // Configuration:
 //   - app.log_level or app.log.console_level: Console log level (default: warn)
 //   - app.log.file_enabled: Enable file logging (default: true; false opts out)
-//   - app.log.file_path: Log file path (default: ./logs/ckeletin-go.log)
+//   - app.log.file_path: Log file path (default: per-user application state)
 //   - app.log.file_level: File log level (default: debug)
 //   - app.log.color_enabled: Color output (auto/true/false, default: auto)
 //   - app.log.console_time_format: Console timestamp layout (default: RFC3339; empty omits it)
@@ -124,10 +124,15 @@ func Init(out io.Writer) error {
 	}
 
 	// File writer (if enabled)
+	var filePath string
 	if viper.GetBool(config.KeyAppLogFileEnabled) {
 		fileLevel := getFileLogLevel()
 		currentFileLevel = fileLevel
-		filePath := viper.GetString(config.KeyAppLogFilePath)
+		var err error
+		filePath, err = config.ResolveLogFilePath(viper.GetString(config.KeyAppLogFilePath))
+		if err != nil {
+			return fmt.Errorf("resolve log file: %w", err)
+		}
 
 		fileWriter, err := openLogFileWithRotation(filePath)
 		if err == nil {
@@ -136,7 +141,7 @@ func Init(out io.Writer) error {
 			_, err = fileWriter.Write(nil)
 		}
 		if err != nil {
-			// Fail closed: file logging was EXPLICITLY enabled, so an audit
+			// Fail closed: file logging is enabled, so an audit
 			// trail that cannot exist is an error, not a degradation. The old
 			// Warn-and-continue path was unobservable in JSON mode (the
 			// warning fired into the pre-init logger before log.Logger was
@@ -175,7 +180,6 @@ func Init(out io.Writer) error {
 
 	// Log file logging status after logger is configured
 	if viper.GetBool(config.KeyAppLogFileEnabled) && logFile != nil {
-		filePath := viper.GetString(config.KeyAppLogFilePath)
 		fileLevel := getFileLogLevel()
 		log.Debug().
 			Str("path", SanitizePath(filePath)).

@@ -265,6 +265,17 @@ export MYAPP_APP_LOG_LEVEL="debug"           # Environment override
 ./myapp ping --message "Hi there!" --color yellow  # Flag override
 ```
 
+By default, `myapp` writes its audit log under the current user's state directory.
+On macOS and Linux, look in `$XDG_STATE_HOME/myapp/logs/app.log` or
+`~/.local/state/myapp/logs/app.log` if the variable is missing or relative.
+On Windows, look in `%LOCALAPPDATA%\myapp\logs\app.log` (fallback
+`%USERPROFILE%\AppData\Local`). The `<user-state>` shown in help represents
+this location. No log directory is needed in the caller's folder.
+
+Use `--log-file-path`, `MYAPP_APP_LOG_FILE_PATH` or `app.log.file_path` to choose
+a different file. Explicit relative paths still resolve from the working directory.
+An inaccessible destination stops the command before it runs.
+
 See [Configuration Reference](docs/configuration.md) for all options, auto-generated docs, and config templates.
 
 ---
