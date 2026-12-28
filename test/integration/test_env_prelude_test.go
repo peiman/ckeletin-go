@@ -184,3 +184,32 @@ func TestOrdinaryTestGateIncludesFrameworkScripts(t *testing.T) {
 	// The pre-push hook runs this task, so the ceiling has to live here.
 	assert.Contains(t, scaffoldBody, "-timeout 40m")
 }
+
+// TestUpgradeTaskSelection checks Task's resolved commands. A single run-once
+// dependency silently drops the second mode when callers ask for both.
+func TestUpgradeTaskSelection(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want []bool
+	}{
+		{[]string{"test", "test:race"}, []bool{false, true}},
+		{[]string{"test:race", "test"}, []bool{true, false}},
+		{[]string{"check"}, []bool{false}},
+		{[]string{"test:full"}, []bool{true}},
+	} {
+		t.Run(strings.Join(tc.args, "+"), func(t *testing.T) {
+			cmd := exec.Command("task", append([]string{"--dry", "--verbose"}, tc.args...)...)
+			cmd.Dir = teProjectRoot(t)
+			cmd.Env = hermeticGitEnv()
+			out, err := cmd.CombinedOutput()
+			require.NoError(t, err, "%s", out)
+			var got []bool
+			for line := range strings.SplitSeq(string(out), "\n") {
+				if strings.Contains(line, "go test ") && strings.Contains(line, "./.ckeletin/test/upgradecheck") {
+					got = append(got, strings.Contains(line, " -race "))
+				}
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

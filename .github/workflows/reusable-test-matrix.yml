@@ -151,6 +151,7 @@ jobs:
           go test -v -count=1 -run '^TestGeneratorRejectsInvalidProof$' ./test/conformance | tee "$RUNNER_TEMP/proof.log"
           grep -q '^--- PASS: TestGeneratorRejectsInvalidProof ' "$RUNNER_TEMP/proof.log"
           grep -q -- '--- PASS: TestGeneratorRejectsInvalidProof/control ' "$RUNNER_TEMP/proof.log"
+          task ckeletin:test:upgrade
           go test -v -count=1 -run '^TestFrameworkLocalDiff_.*$' ./test/integration | tee "$RUNNER_TEMP/updates.log"
           grep -q '^--- PASS: TestFrameworkLocalDiff_' "$RUNNER_TEMP/updates.log"
 

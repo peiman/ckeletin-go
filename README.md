@@ -324,11 +324,14 @@ See [Development Workflow](docs/development-workflow.md) for the full reference 
 Your project code and the framework layer are independent:
 
 ```bash
+task ckeletin:test:upgrade               # Check the installed updater and configuration generators
 task ckeletin:update:dry-run             # Preview changes (safe)
 task ckeletin:update:check-compatibility # Prepare, build and test in a temporary copy
 task ckeletin:update                     # Apply update (creates a commit)
 task ckeletin:update discard_local=1     # Discard a committed local framework edit
 ```
+
+The updater ships its own veto and generator tests. [Keep your project assertions](docs/framework-updates.md#keeping-project-tests-when-the-updater-changes) when migrating older tests.
 
 Projects with [only framework settings](docs/framework-updates.md#projects-without-command-options) can omit `internal/config/commands`. If present, the package must compile.
 

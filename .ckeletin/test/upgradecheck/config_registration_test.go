@@ -1,9 +1,10 @@
-package integration
+package upgradecheck
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -55,7 +56,11 @@ func TestFrameworkLocalDiff_OptionalProjectOptions(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, data, after)
 
-			module := modulePath(t, root)
+			list := exec.Command("go", "list", "-m")
+			list.Dir, list.Env = root, localDiffEnv()
+			moduleName, err := list.Output()
+			require.NoError(t, err)
+			module := strings.TrimSpace(string(moduleName))
 			provider := `package commands
 import "` + module + `/.ckeletin/pkg/config"
 func init() {

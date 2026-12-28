@@ -813,29 +813,52 @@ tasks:
   # run twice. Do not add -tags scaffold here; that tag stays on test:scaffold.
 
   test:
+    deps: [test:upgrade]
     desc: Run tests with coverage
     silent: true
     cmd: |
       {{._TEST_ENV_PRELUDE}}
-      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/... ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
+      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
       gocovmerge coverage.raw.txt > {{.COVERAGE_TXT}}
       rm -f coverage.raw.txt
 
+  # Keep the updater test outside candidate preparation. An absent or skipped
+  # test must fail the gate even when go test itself exits successfully.
+  test:upgrade:
+    run: when_changed
+    desc: Verify project vetoes and optional configuration during upgrades
+    silent: true
+    cmd: |
+      {{._TEST_ENV_PRELUDE}}
+      result=$(go test {{if .UPGRADE_RACE}}-race {{end}}-v -count=1 -timeout 180s ./.ckeletin/test/upgradecheck 2>&1) || {
+        printf '%s\n' "$result"
+        exit 1
+      }
+      printf '%s\n' "$result"
+      for name in ConsumerGate OptionalProjectOptions; do
+        printf '%s\n' "$result" | grep -q "^--- PASS: TestFrameworkLocalDiff_${name} (" || {
+          echo "Missing or skipped updater test: $name" >&2
+          exit 1
+        }
+      done
+
   test:dev:
+    deps: [test:upgrade]
     desc: Run tests with dev commands (explicit - same as 'test')
     silent: true
     cmd: |
       {{._TEST_ENV_PRELUDE}}
-      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/... ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
+      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
       gocovmerge coverage.raw.txt > {{.COVERAGE_TXT}}
       rm -f coverage.raw.txt
 
   test:prod:
+    deps: [test:upgrade]
     desc: Run tests without dev commands (production mode)
     silent: true
     cmd: |
       {{._TEST_ENV_PRELUDE}}
-      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/... ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
+      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
       gocovmerge coverage.raw.txt > {{.COVERAGE_TXT}}
       rm -f coverage.raw.txt
 
@@ -855,17 +878,19 @@ tasks:
       gotestsum --format short -- -v -tags "dev scaffold" -count=1 -timeout 40m ./test/integration/...
 
   test:race:
+    deps: [{task: test:upgrade, vars: {UPGRADE_RACE: "1"}}]
     desc: Run tests with race detection
     cmd: |
       {{._TEST_ENV_PRELUDE}}
       gotestsum --format standard-verbose --jsonfile {{.TEST_OUTPUT_JSON}} -- -v -race -tags dev ./...
 
   test:full:
+    deps: [{task: test:upgrade, vars: {UPGRADE_RACE: "1"}}]
     desc: Run all tests with both race detection and coverage
     silent: true
     cmd: |
       {{._TEST_ENV_PRELUDE}}
-      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -race -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/... ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
+      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -race -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
       gocovmerge coverage.raw.txt > {{.COVERAGE_TXT}}
       rm -f coverage.raw.txt
 
@@ -876,6 +901,7 @@ tasks:
       gotestsum --format short --watch --hide-summary=skipped
 
   test:integration:
+    deps: [test:upgrade]
     desc: Run integration tests (disables cache with -count=1)
     cmd: |
       {{._TEST_ENV_PRELUDE}}
@@ -899,9 +925,10 @@ tasks:
       - echo ""
 
   test:coverage:text:
+    deps: [test:upgrade]
     desc: Run tests with detailed coverage data
     cmds:
-      - '{{._TEST_ENV_PRELUDE}} gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -cover -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/... ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...'
+      - '{{._TEST_ENV_PRELUDE}} gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -cover -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...'
       - gocovmerge coverage.raw.txt > {{.COVERAGE_TXT}}
       - rm -f coverage.raw.txt
       - echo "Detailed coverage report:"
@@ -1131,6 +1158,7 @@ tasks:
     cmds:
       - task: build:dev
         vars: { CLI_ARGS: "" }
+      - task: test:upgrade
       # The binary prints "All N Checks Passed" and then exits. Run the
       # changelog gate first so a missing entry cannot follow that box.
       # The script travels with .ckeletin/, including into a derived project

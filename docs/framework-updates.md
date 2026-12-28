@@ -8,6 +8,33 @@ ckeletin-go separates your project code from the framework layer. The `.ckeletin
 
 This means you get framework improvements (better validation, new scripts, updated ADRs, improved AI agent configuration) without merge conflicts in your business logic.
 
+## Keeping project tests when the updater changes
+
+Run `task ckeletin:test:upgrade` after installing the framework. This runs
+the project veto and configuration generator tests shipped in
+`.ckeletin/test/upgradecheck`. The default preview builds the candidate and
+runs the framework packages and scripts. It does not recursively start
+another update. Put application-specific checks in your own test suite or
+in a [preview task](#step-2-check-compatibility).
+
+Existing projects keep their copies of `test/integration/`. Before migrating,
+review any custom assertions in the old fixture. In particular, keep checks
+for your data and policies in the application. File status alone cannot tell
+you if the contents of an untracked file changed.
+
+1. Once the installed framework provides the package, import
+   `<your-module>/.ckeletin/test/upgradecheck` in your integration tests.
+   Call `upstream, project := upgradecheck.Setup(t, true)` to create local
+   repositories with working update tasks. Use `false` for direct checks of
+   name rewriting that do not need the task scripts.
+2. Replace calls to the old `setupFrameworkFixture` and remove its unused
+   setup helpers only after checking for local edits. Older fixtures that copy
+   a fixed list of scripts can miss new helpers and fail before exercising
+   your policy. Keep your customized cases. Remove a duplicate stock veto
+   or configuration test only once you see its replacement run.
+3. Check both the rejection and success paths. Confirm your data survives,
+   then run `task check`. Go's `./...` pattern alone skips hidden directories.
+
 ## Moving audit logs to user state
 
 The framework registry now selects a per-user audit path. Applications that
