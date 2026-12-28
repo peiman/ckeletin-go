@@ -31,7 +31,8 @@ exit 0
 
 const grypeStub = `#!/bin/sh
 printf '%s\n' "$@" > "$SBOM_GRYPE_ARGS"
-exit 0
+printf '%s\n' "$TEST_GRYPE_OUTPUT" >&2
+exit "${TEST_GRYPE_STATUS:-0}"
 `
 
 const goBuildStub = `#!/bin/sh
@@ -71,6 +72,7 @@ func runSBOMCheck(t *testing.T, dir string) (string, string, bool, error) {
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"SBOM_GRYPE_ARGS="+argsFile,
 		"SBOM_SYFT_MARKER="+marker,
+		"SKIP_SBOM_VULN=0",
 	)
 
 	out, err := cmd.CombinedOutput()
@@ -78,6 +80,41 @@ func runSBOMCheck(t *testing.T, dir string) (string, string, bool, error) {
 	require.NoError(t, readErr, "grype was not invoked\n%s", out)
 	_, statErr := os.Stat(marker)
 	return string(out), string(args), statErr == nil, err
+}
+
+func writeCurrentSBOM(t *testing.T, dir string) {
+	t.Helper()
+	sbomDir := filepath.Join(dir, "reports", "sbom")
+	require.NoError(t, os.MkdirAll(sbomDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(sbomDir, "current.cdx.json"), []byte("{}\n"), 0o644))
+}
+
+func TestSBOMCheck_Diagnostics(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, details, want string
+		exit                        int
+	}{
+		{"clean", "0", "No vulnerabilities found", "No vulnerabilities at or above 'medium'", 0},
+		{"below threshold", "0", "example 1.0 1.1 go-module TEST-1 Low", "No vulnerabilities at or above 'medium'", 0},
+		{"finding", "2", "example 1.0 1.1 go-module TEST-2 High", "Vulnerabilities found at or above 'medium'", 1},
+		{"tool failure", "1", "High 2 is not a valid configuration", "Grype scan failed", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeCurrentSBOM(t, dir)
+			t.Setenv("GRYPE_SEVERITY", "medium")
+			t.Setenv("TEST_GRYPE_STATUS", tc.status)
+			t.Setenv("TEST_GRYPE_OUTPUT", tc.details)
+			out, args, _, err := runSBOMCheck(t, dir)
+			assert.Equal(t, tc.exit, getExitCode(err), "%s", out)
+			assert.Contains(t, args, "--fail-on\nmedium\n")
+			assert.Contains(t, out, tc.want)
+			assert.NotContains(t, out, "Check network connection")
+			if tc.exit != 0 {
+				assert.Contains(t, out, tc.details)
+			}
+		})
+	}
 }
 
 func TestSBOMCheck_RegeneratesWhenOlderThanTheModule(t *testing.T) {
@@ -113,4 +150,13 @@ func TestSBOMCheck_ReusesAnSBOMNewerThanTheModule(t *testing.T) {
 	require.NoError(t, err, "a current SBOM should be scanned as it is\n%s", out)
 	assert.Contains(t, args, "current.cdx.json")
 	assert.False(t, syftCalled, "a current SBOM must not be regenerated")
+}
+
+func TestSBOMCheck_EmptyReportDirectory(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "reports", "sbom"), 0o755))
+	out, args, regenerated, err := runSBOMCheck(t, dir)
+	require.NoError(t, err, "%s", out)
+	assert.True(t, regenerated)
+	assert.Contains(t, args, ".cdx.json")
 }

@@ -61,33 +61,6 @@ func buildDevBinary(t *testing.T) string {
 	return devBinaryPath
 }
 
-// ensureLicenseCheckBinary guarantees ./ckeletin-go exists in the project root for
-// the duration of the test. The license-binary check (part of
-// `check --category dependencies`) scans the built binary by name, mirroring how
-// `task check` runs build:dev before the check. Without this, the deps test passes
-// or fails depending on whether a prior `task build` happened to leave a binary
-// behind — a hidden state dependency that makes the test non-deterministic across
-// environments (CI build job and fresh worktrees disagree). Builds the binary only
-// if it is absent and removes only what it created, so a developer's existing
-// ./ckeletin-go is never clobbered.
-func ensureLicenseCheckBinary(t *testing.T, root string) {
-	t.Helper()
-
-	// "ckeletin-go" mirrors the binaryName default in cmd/root.go and
-	// internal/check/executor.go — the name license-binary scans as ./<binaryName>.
-	binaryPath := filepath.Join(root, "ckeletin-go")
-	if _, err := os.Stat(binaryPath); err == nil {
-		return // already present (e.g. from a prior `task build`); leave it in place
-	}
-
-	cmd := exec.Command("go", "build", "-tags", "dev", "-o", binaryPath, ".")
-	cmd.Dir = root
-	output, err := cmd.CombinedOutput()
-	require.NoError(t, err, "Failed to build ./ckeletin-go for license-binary check: %s", string(output))
-
-	t.Cleanup(func() { _ = os.Remove(binaryPath) })
-}
-
 // TestCheckCommand_QualityCategory runs the check command with --category quality.
 // This exercises the highest-impact uncovered code paths:
 //   - Executor.Execute (orchestration)
@@ -131,36 +104,47 @@ func TestCheckCommand_QualityCategory(t *testing.T) {
 		"Should contain summary")
 }
 
-// TestCheckCommand_DepsCategory runs the check command with --category dependencies.
-// Exercises checkDeps, checkVuln, and shellCheck for license/sbom checks.
+// Exercise the real check command and scripts against a local module. The live
+// dependency checks belong to task check, not the command's integration test.
 func TestCheckCommand_DepsCategory(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping check command integration test in short mode")
+	if testing.Short() || runtime.GOOS == "windows" {
+		t.Skip("requires a dev build and Unix tool fixtures")
 	}
-	if runtime.GOOS == "windows" {
-		t.Skip("Skipping deps category test on Windows (license tools not available)")
-	}
-
 	binary := buildDevBinary(t)
-	root := projectRoot(t)
-	ensureLicenseCheckBinary(t, root) // license-binary scans ./ckeletin-go; build it if absent
+	dir := t.TempDir()
+	require.NoError(t, os.Symlink(filepath.Join(projectRoot(t), ".ckeletin"), filepath.Join(dir, ".ckeletin")))
+	require.NoError(t, os.Symlink(binary, filepath.Join(dir, "ckeletin-go")))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/fixture\n\ngo 1.26\n"), 0o644))
+	writeCurrentSBOM(t, dir)
 
-	cmd := exec.Command(binary, "check", "--category", "dependencies")
-	cmd.Dir = root
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	cmd.Env = append(os.Environ(), "CI=true")
-
-	err := cmd.Run()
-	combinedOutput := stdout.String() + stderr.String()
-
-	exitCode := getExitCode(err)
-	assert.Equal(t, 0, exitCode,
-		"check --category dependencies should pass\nOutput:\n%s", combinedOutput)
-
-	assert.Contains(t, combinedOutput, "Dependencies",
-		"Should contain Dependencies category header")
+	bin := t.TempDir()
+	for _, name := range []string{"go-licenses", "lichen", "go-mod-outdated"} {
+		writeExec(t, bin, name, "#!/bin/sh\nexit 0\n")
+	}
+	writeExec(t, bin, "govulncheck", "#!/bin/sh\nexit \"$TEST_GOVULN_STATUS\"\n")
+	writeExec(t, bin, "grype", grypeStub)
+	for _, tc := range []struct {
+		name, govuln, grype, want string
+		exit                      int
+	}{
+		{"clean", "0", "0", "sbom-vulns", 0},
+		{"module findings", "3", "0", "security vulnerabilities found", 1},
+		{"SBOM findings", "0", "2", "Vulnerabilities found", 1},
+		{"tool error", "0", "1", "Grype scan failed", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := exec.Command(binary, "check", "--category", "dependencies", "--output", "text")
+			cmd.Dir = dir
+			cmd.Env = append(vulnCheckEnv(t, bin), "CI=true", "GOPROXY=off", "GOWORK=off",
+				"SKIP_SBOM_VULN=0", "SBOM_GRYPE_ARGS="+filepath.Join(bin, "args"),
+				"TEST_GOVULN_STATUS="+tc.govuln, "TEST_GRYPE_STATUS="+tc.grype)
+			out, err := cmd.CombinedOutput()
+			assert.Equal(t, tc.exit, getExitCode(err), "%s", out)
+			assert.Contains(t, string(out), "Dependencies")
+			assert.Contains(t, string(out), tc.want)
+			assert.NotContains(t, string(out), "Fix SBOM vulnerabilities")
+		})
+	}
 }
 
 // TestCheckCommand_InvalidCategory tests error handling for invalid category.
