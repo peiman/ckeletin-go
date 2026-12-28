@@ -39,9 +39,14 @@ if [ ! -d "$dir" ]; then
 fi
 
 to_env() {
-	# Uppercase, then any character that is not a letter or digit becomes "_".
-	# "ckeletin-go" -> "CKELETIN_GO". Matches scaffold toEnvPrefix.
-	printf '%s' "$1" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9' '_'
+	# Match cmd.EnvPrefix and the initializer, including leading digits.
+	local prefix
+	prefix=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9' '_')
+	case "$prefix" in
+		[0-9]*) printf '_%s' "$prefix" ;;
+		*[!_]*) printf '%s' "$prefix" ;;
+		*) printf '_' ;;
+	esac
 }
 
 github_path() {

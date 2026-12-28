@@ -67,9 +67,10 @@ func TestScaffoldInit(t *testing.T) {
 	runGit(t, tmpDir, "add", ".")
 	runGit(t, tmpDir, "commit", "-m", "Initial commit")
 
-	// Run: task init name=testapp module=github.com/test/testapp
-	testName := "testapp"
-	testModule := "github.com/test/testapp"
+	// Include punctuation and a leading digit so the CLI and the initializer
+	// must agree on more than uppercasing the name.
+	testName := "7-day.cli"
+	testModule := "github.com/test/" + testName
 	oldModule := upstreamModule // Use constant to avoid replacement by scaffold-init
 	oldName := "ckeletin-go"
 
@@ -124,6 +125,12 @@ func TestScaffoldInit(t *testing.T) {
 		assert.Contains(t, read("AGENTS.md"), testName+" is a Go CLI application")
 		assert.NotContains(t, read("docs/adr/README.md"), "100-plugin-architecture")
 		assert.Contains(t, read("docs/framework-updates.md"), "github.com/peiman/ckeletin-go")
+		for _, path := range []string{"docs/configuration.md", "docs/examples/README.md",
+			"docs/examples/advanced-config.yaml", "docs/examples/production-config.yaml"} {
+			text := read(path)
+			assert.Contains(t, text, "_7_DAY_CLI_APP_LOG_LEVEL", path)
+			assert.NotContains(t, text, "CKELETIN"+"_GO_", path)
+		}
 		for _, name := range []string{"release:framework:", "generate:conformance-report:"} {
 			assert.NotContains(t, read("Taskfile.yml"), name)
 		}
@@ -346,6 +353,20 @@ func TestScaffoldInit(t *testing.T) {
 		// Verify output contains binary name
 		assert.Contains(t, string(output), testName,
 			"binary output should contain expected name")
+	})
+
+	t.Run("environment examples survive regeneration", func(t *testing.T) {
+		fresh, err := os.ReadFile(filepath.Join(tmpDir, "docs", "configuration.md"))
+		require.NoError(t, err)
+		cmd := exec.Command(filepath.Join(tmpDir, testName), "docs", "config")
+		cmd.Dir = tmpDir
+		regenerated, err := cmd.Output()
+		require.NoError(t, err)
+		exports := regexp.MustCompile(`(?m)^export .+$`)
+		lines := exports.FindAllString(string(fresh), -1)
+		require.Contains(t, lines, "export _7_DAY_CLI_APP_OUTPUT_FORMAT=json")
+		require.Contains(t, lines, "export _7_DAY_CLI_APP_PING_OUTPUT_MESSAGE='Hello World!'")
+		assert.Equal(t, lines, exports.FindAllString(string(regenerated), -1))
 	})
 
 	// Verify: the conformance gate is subject-gated in a derived project

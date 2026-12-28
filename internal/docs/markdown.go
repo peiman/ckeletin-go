@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -97,7 +98,7 @@ func (g *Generator) GenerateMarkdownDocs(w io.Writer, appInfo AppInfo) error {
 	ew.printf("```bash\n")
 	for _, opt := range registry {
 		ew.printf("# %s\n", opt.DocsDescription())
-		ew.printf("export %s=%s\n\n", opt.EnvVarName(appInfo.EnvPrefix), opt.ExampleValueString())
+		ew.printf("export %s=%s\n\n", opt.EnvVarName(appInfo.EnvPrefix), shellValue(opt.ExampleValueString()))
 	}
 	ew.printf("```\n")
 
@@ -105,6 +106,16 @@ func (g *Generator) GenerateMarkdownDocs(w io.Writer, appInfo AppInfo) error {
 		return fmt.Errorf("failed to write markdown documentation: %w", ew.err)
 	}
 	return nil
+}
+
+var simpleShellValue = regexp.MustCompile(`^[a-zA-Z0-9_./,:+-]+$`)
+
+// shellValue keeps the Bash export example a single literal value.
+func shellValue(value string) string {
+	if simpleShellValue.MatchString(value) {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // sanitizeConfigPath replaces user-specific home directories with tilde notation

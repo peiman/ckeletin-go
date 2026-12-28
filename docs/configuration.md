@@ -48,7 +48,7 @@ Configuration can be provided in multiple ways, in order of precedence:
 
 ```yaml
 app:
-  # Logging level for the application (trace, debug, info, warn, error, fatal, panic). Used as console level if app.log.console_level is not set.
+  # Logging level for the application (trace, debug, info, warn, error, fatal, panic). Console level when app.log.console_level is empty. It does not change the file level. Flag: --log-level.
   log_level: debug
 
   # Output format: text (human-readable) or json (machine-readable)
@@ -132,7 +132,7 @@ app:
 ### Environment Variables
 
 ```bash
-# Logging level for the application (trace, debug, info, warn, error, fatal, panic). Used as console level if app.log.console_level is not set.
+# Logging level for the application (trace, debug, info, warn, error, fatal, panic). Console level when app.log.console_level is empty. It does not change the file level. Flag: --log-level.
 export CKELETIN_GO_APP_LOG_LEVEL=debug
 
 # Console log level (trace, debug, info, warn, error, fatal, panic). If empty, uses app.log_level. Flag: --log-level-console.
@@ -199,7 +199,7 @@ export CKELETIN_GO_APP_CHECK_CATEGORY=security,tests
 export CKELETIN_GO_APP_CHECK_TIMING=false
 
 # Default message to display for the ping command
-export CKELETIN_GO_APP_PING_OUTPUT_MESSAGE=Hello World!
+export CKELETIN_GO_APP_PING_OUTPUT_MESSAGE='Hello World!'
 
 # Text color for ping command output (white, red, green, blue, cyan, yellow, magenta)
 export CKELETIN_GO_APP_PING_OUTPUT_COLOR=green

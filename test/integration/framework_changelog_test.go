@@ -278,9 +278,9 @@ func TestRewriteDerivedNames_MatchesInit(t *testing.T) {
 	upstreamName := "ckeletin" + "-go"
 	upstreamModule := "github.com/peiman/" + upstreamName
 	upstreamEnv := "CKELETIN" + "_GO"
-	derivedName := "updatetest"
+	derivedName := "7-day.cli"
 	derivedModule := "github.com/test/" + derivedName
-	derivedEnv := "UPDATETEST"
+	derivedEnv := "_7_DAY_CLI"
 
 	root, err := filepath.Abs("../..")
 	require.NoError(t, err)

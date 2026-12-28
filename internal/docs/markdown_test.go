@@ -139,6 +139,24 @@ func TestGenerateMarkdownDocs_ProjectDefaultMatchesOverride(t *testing.T) {
 	assert.Contains(t, output, "5. Framework defaults")
 }
 
+func TestMarkdownExportQuotesShellValues(t *testing.T) {
+	for _, tc := range []struct{ example, want string }{
+		{"json", "json"},
+		{"Hello World!", "'Hello World!'"},
+		{"$HOME", "'$HOME'"},
+		{"Ada's demo", `'Ada'\''s demo'`},
+	} {
+		t.Run(tc.example, func(t *testing.T) {
+			var buf bytes.Buffer
+			generator := NewGenerator(Config{Registry: func() []config.ConfigOption {
+				return []config.ConfigOption{{Key: "app.message", Type: "string", Example: tc.example}}
+			}})
+			require.NoError(t, generator.GenerateMarkdownDocs(&buf, AppInfo{EnvPrefix: "DEMO"}))
+			assert.Contains(t, buf.String(), "export DEMO_APP_MESSAGE="+tc.want+"\n")
+		})
+	}
+}
+
 func TestGenerateMarkdownDocs_NoFlagSaysConfigOrEnvironmentOnly(t *testing.T) {
 	opt := config.ConfigOption{
 		Key:          "app.example_only",
