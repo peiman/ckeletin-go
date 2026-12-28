@@ -75,12 +75,9 @@ func buildWithBinaryNameSymbol(t *testing.T, repoRoot, symbol string) string {
 	return binPath
 }
 
-// resolvedConfigFile runs `<bin> config validate --output json` under a controlled
-// XDG_CONFIG_HOME and returns the config_file the binary resolved. A config file is
-// planted ONLY under <xdg>/<plantedName>/, and the working directory is empty, so
-// the returned path reveals which directory name the binary derived from its
-// (injected) binaryName.
-func resolvedConfigFile(t *testing.T, binPath, plantedName string) string {
+// requireConfigFile plants a valid file at the expected location. Both linker
+// cases must actually reach validation. An initialization error proves neither.
+func requireConfigFile(t *testing.T, binPath, plantedName string) {
 	t.Helper()
 	xdgHome := t.TempDir()
 	cfgDir := filepath.Join(xdgHome, plantedName)
@@ -93,14 +90,15 @@ func resolvedConfigFile(t *testing.T, binPath, plantedName string) string {
 	cmd.Env = []string{
 		"XDG_CONFIG_HOME=" + xdgHome,
 		"HOME=" + t.TempDir(),
+		"XDG_STATE_HOME=" + t.TempDir(),
+		"LOCALAPPDATA=" + t.TempDir(),
 		"PATH=" + os.Getenv("PATH"),
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	// Exit code may be non-zero (e.g. warnings); the JSON envelope is emitted
-	// regardless, and config_file is populated either way.
-	_ = cmd.Run()
+	err := cmd.Run()
+	require.NoError(t, err, "config validate failed:\nstdout: %s\nstderr: %s", stdout.String(), stderr.String())
 
 	payload := extractJSONObject(stdout.String())
 	var env struct {
@@ -110,7 +108,7 @@ func resolvedConfigFile(t *testing.T, binPath, plantedName string) string {
 	}
 	require.NoError(t, json.Unmarshal([]byte(payload), &env),
 		"stdout was not a JSON envelope:\nstdout: %s\nstderr: %s", stdout.String(), stderr.String())
-	return env.Data.ConfigFile
+	assert.Equal(t, filepath.Join(cfgDir, "config.yaml"), env.Data.ConfigFile)
 }
 
 // extractJSONObject returns the outermost {...} from s, tolerating any stray
@@ -135,20 +133,13 @@ func TestBinaryNameLdflagsDrivesConfigDir(t *testing.T) {
 
 	t.Run("correct symbol injects the config directory name", func(t *testing.T) {
 		bin := buildWithBinaryNameSymbol(t, repoRoot, module+"/cmd.binaryName")
-		configFile := resolvedConfigFile(t, bin, glueProbeName)
-		assert.Contains(t, configFile, glueProbeName,
-			"the injected binaryName must drive the resolved config dir (got %q)", configFile)
+		requireConfigFile(t, bin, glueProbeName)
 	})
 
-	// Negative control: Go's linker SILENTLY ignores `-X` to a non-existent symbol.
-	// If this subtest ever started CONTAINING the probe name, it would mean the
-	// build no longer depends on the exact symbol path — and the positive assertion
-	// above would be a tautology. Keeping both pins the symbol path to live behavior.
-	t.Run("non-existent symbol is silently ignored (falls back, not the probe)", func(t *testing.T) {
+	// An unknown symbol must still load the application's fallback configuration.
+	t.Run("unknown symbol uses the fallback directory", func(t *testing.T) {
 		bin := buildWithBinaryNameSymbol(t, repoRoot, module+"/cmd.binaryNameDOESNOTEXIST")
-		configFile := resolvedConfigFile(t, bin, glueProbeName)
-		assert.NotContains(t, configFile, glueProbeName,
-			"an unknown ldflags symbol must NOT affect the config dir (got %q)", configFile)
+		requireConfigFile(t, bin, "ckeletin-go")
 	})
 }
 
