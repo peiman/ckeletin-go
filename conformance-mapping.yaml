@@ -826,6 +826,7 @@ requirements:
       - "grep -q 'Updated: v$OLD_VERSION' .ckeletin/Taskfile.yml"
       - "grep -q 'framework-local-diff.sh' .ckeletin/Taskfile.yml"
       - "grep -q 'discard_local' .ckeletin/Taskfile.yml"
+      - "task ckeletin:test:upgrade"
       - "go test -count=1 -timeout 180s -run 'TestFrameworkLocalDiff' ./test/integration/"
     violation_tests: []
     violation_evidence: >
@@ -836,7 +837,8 @@ requirements:
       TestFrameworkLocalDiff_CompatibilityDoesNotModify are the stop cases.
       TestFrameworkLocalDiff_NameRewritesDoNotStop is the rewrite exclusion.
       TestFrameworkLocalDiff_DiscardExtraFile is the explicit discard.
-      TestFrameworkLocalDiff_ConsumerGate exercises a project veto and recovery.
+      .ckeletin/test/upgradecheck/veto_test.go TestFrameworkLocalDiff_ConsumerGate exercises a project veto and recovery.
+      In the same package, TestFrameworkLocalDiff_OptionalProjectOptions checks both generators with absent, broken and valid application registrations.
       .ckeletin/Taskfile.yml calls the guard before git rm and git checkout.
       docs/framework-updates.md describes the same stop.
 

@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Added
 
+- Framework updates now carry the tests for project vetoes and optional configuration. Run `task ckeletin:test:upgrade` to check both. Existing applications keep their own integration tests and can migrate their setup to `upgradecheck.Setup`.
+
 - Catalog commands can carry ordered positional arguments with names, requiredness and optional choices. The field is omitted for commands without structured metadata.
 
 - Regression tests cover generated project documentation, upstream links and the callable release gate.
