@@ -25,6 +25,34 @@ import (
 	"strings"
 )
 
+func textReplacements(oldModule, newModule, oldName, newName string) []StringReplacement {
+	// Derive owner/repo from module paths for text replacement
+	oldOwner, _ := parseModuleParts(oldModule)
+	newOwner, _ := parseModuleParts(newModule)
+
+	// Strip leading host to get "owner/repo" form
+	oldGitHubPath := strings.TrimPrefix(oldModule, "github.com/")
+	newGitHubPath := strings.TrimPrefix(newModule, "github.com/")
+
+	// Order matters: most specific patterns first to avoid partial matches
+	replacements := []StringReplacement{
+		{Old: oldModule, New: newModule},
+		{Old: oldGitHubPath, New: newGitHubPath},
+	}
+	if oldOwner != "" && newOwner != "" {
+		replacements = append(replacements,
+			StringReplacement{Old: "@" + oldOwner, New: "@" + newOwner},
+			StringReplacement{Old: `"` + oldOwner + `"`, New: `"` + newOwner + `"`},
+		)
+	}
+	oldEnvPrefix := toEnvPrefix(oldName)
+	newEnvPrefix := toEnvPrefix(newName)
+	return append(replacements,
+		StringReplacement{Old: oldEnvPrefix + "_", New: newEnvPrefix + "_"},
+		StringReplacement{Old: oldName, New: newName},
+	)
+}
+
 func main() {
 	// Parse arguments
 	if len(os.Args) != 5 {
@@ -138,30 +166,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Derive owner/repo from module paths for text replacement
-	oldOwner, _ := parseModuleParts(oldModule)
-	newOwner, _ := parseModuleParts(newModule)
-
-	// Strip leading host to get "owner/repo" form
-	oldGitHubPath := strings.TrimPrefix(oldModule, "github.com/")
-	newGitHubPath := strings.TrimPrefix(newModule, "github.com/")
-
-	// Order matters: most specific patterns first to avoid partial matches
-	replacements := []StringReplacement{
-		{Old: oldModule, New: newModule},
-		{Old: oldGitHubPath, New: newGitHubPath},
-	}
-	if oldOwner != "" && newOwner != "" {
-		replacements = append(replacements,
-			StringReplacement{Old: "@" + oldOwner, New: "@" + newOwner},
-			StringReplacement{Old: `"` + oldOwner + `"`, New: `"` + newOwner + `"`},
-		)
-	}
-	replacements = append(replacements,
-		StringReplacement{Old: oldName, New: newName},
-	)
-
 	fmt.Println("  ✓ Updating text files (markdown, YAML)")
+	replacements := textReplacements(oldModule, newModule, oldName, newName)
 	textCount, err := replaceInTextFiles(".", replacements)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error updating text files: %v\n", err)

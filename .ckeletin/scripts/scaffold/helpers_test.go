@@ -99,6 +99,8 @@ func TestToEnvPrefix(t *testing.T) {
 		{"hyphenated name", "ckeletin-go", "CKELETIN_GO"},
 		{"simple name", "myapp", "MYAPP"},
 		{"dotted name", "app.v2", "APP_V2"},
+		{"leading digit", "7-day.cli", "_7_DAY_CLI"},
+		{"only separators", "---", "_"},
 		{"already uppercase", "MYAPP", "MYAPP"},
 	}
 
@@ -284,22 +286,20 @@ func TestReplaceInTextFiles(t *testing.T) {
 		assert.NotContains(t, got, "ckeletin-go")
 	})
 
-	t.Run("keeps a marked badge line", func(t *testing.T) {
+	t.Run("renames application variables but keeps marked upstream examples", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		readme := filepath.Join(tmpDir, "README.md")
 		require.NoError(t, os.WriteFile(readme, []byte(
 			"Project: ckeletin-go\n"+
+				"export CKELETIN_GO_APP_OUTPUT_FORMAT=json\n"+
 				"<!-- ckeletin:keep-upstream-names -->\n"+
 				"[![Built with ckeletin-go](https://github.com/peiman/ckeletin-go)](https://github.com/peiman/ckeletin-go)\n"+
+				"export CKELETIN_GO_APP_LOG_LEVEL=debug\n"+
 				"<!-- /ckeletin:keep-upstream-names -->\n"+
 				"Binary: ckeletin-go\n",
 		), 0600))
 
-		replacements := []StringReplacement{
-			{Old: "github.com/peiman/ckeletin-go", New: "github.com/me/myapp"},
-			{Old: "peiman/ckeletin-go", New: "me/myapp"},
-			{Old: "ckeletin-go", New: "myapp"},
-		}
+		replacements := textReplacements("github.com/peiman/ckeletin-go", "github.com/me/myapp", "ckeletin-go", "myapp")
 		_, err := replaceInTextFiles(tmpDir, replacements)
 		require.NoError(t, err)
 		content, err := os.ReadFile(readme)
@@ -307,6 +307,8 @@ func TestReplaceInTextFiles(t *testing.T) {
 		got := string(content)
 		assert.Contains(t, got, "Project: myapp")
 		assert.Contains(t, got, "Binary: myapp")
+		assert.Contains(t, got, "export MYAPP_APP_OUTPUT_FORMAT=json")
+		assert.Contains(t, got, "export CKELETIN_GO_APP_LOG_LEVEL=debug")
 		assert.Contains(t, got, "https://github.com/peiman/ckeletin-go")
 		assert.Contains(t, got, "Built with ckeletin-go")
 	})

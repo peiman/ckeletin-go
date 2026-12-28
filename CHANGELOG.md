@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `task init` now writes the application’s environment prefix in the configuration guide and examples. Generated Bash exports preserve spaces and punctuation. Existing projects own their documentation and renderer. After adopting the renderer change, rerun `task generate:docs:config` and review the prefixes in `docs/examples/`.
+
 - The SBOM check distinguishes findings at the configured severity threshold from Grype errors. Both still fail the check. An empty report directory now triggers generation. Run `task check:sbom:vulns` for the full details.
 
 - Default audit logs now use per-user application state, so commands work in read-only directories. Explicit destinations still take precedence. Existing logs stay where they are.
