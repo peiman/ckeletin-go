@@ -19,6 +19,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- The SBOM check distinguishes findings at the configured severity threshold from Grype errors. Both still fail the check. An empty report directory now triggers generation. Run `task check:sbom:vulns` for the full details.
+
 - Default audit logs now use per-user application state, so commands work in read-only directories. Explicit destinations still take precedence. Existing logs stay where they are. Projects with audit tests that expect `./logs` should set `XDG_STATE_HOME` and `LOCALAPPDATA` to a test directory and check `<app>/logs/app.log` there. Pass the output mode explicitly in audit failure tests.
 
 - Projects without `internal/config/commands` can regenerate framework keys and schemas. If the package exists, a broken import still stops generation and the update preview.

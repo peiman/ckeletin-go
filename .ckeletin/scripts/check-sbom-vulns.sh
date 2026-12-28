@@ -57,21 +57,19 @@ if [[ ! -d "$SBOM_DIR" ]]; then
     fi
 fi
 
-# Find the latest CycloneDX JSON (preferred by grype)
-SBOM_FILE=$(ls -t "$SBOM_DIR"/*.cdx.json 2>/dev/null | head -1)
+# An empty directory is a cache miss. With pipefail, ls | head would
+# abort before the regeneration path below could run.
+latest_sbom() {
+    local file newest=""
+    for file in "$SBOM_DIR"/*.cdx.json; do
+        if [[ -f "$file" && ( -z "$newest" || "$file" -nt "$newest" ) ]]; then
+            newest="$file"
+        fi
+    done
+    printf '%s' "$newest"
+}
 
-if [[ -z "$SBOM_FILE" ]]; then
-    echo "  No CycloneDX SBOM found. Generating..."
-    if ! "${SCRIPT_DIR}/generate-sbom.sh" cyclonedx >/dev/null 2>&1; then
-        check_failure \
-            "Failed to generate SBOM" \
-            "Could not generate CycloneDX SBOM" \
-            "Run: task generate:sbom:cyclonedx"
-        exit 1
-    fi
-    SBOM_FILE=$(ls -t "$SBOM_DIR"/*.cdx.json 2>/dev/null | head -1)
-fi
-
+SBOM_FILE=$(latest_sbom)
 # reports/sbom is gitignored. A leftover file from an older toolchain keeps
 # failing the scan after go.mod, go.sum, or .go-version has moved on.
 # Regenerate when the newest CycloneDX file is older than any of those.
@@ -80,49 +78,41 @@ if ! sbom_is_current "$SBOM_FILE"; then
     if ! "${SCRIPT_DIR}/generate-sbom.sh" cyclonedx; then
         check_failure \
             "Failed to regenerate SBOM" \
-            "The existing SBOM is older than go.mod, go.sum, or .go-version" \
+            "The SBOM is missing or out of date" \
             "Run: task generate:sbom"
         exit 1
     fi
-    SBOM_FILE=$(ls -t "$SBOM_DIR"/*.cdx.json 2>/dev/null | head -1)
+    SBOM_FILE=$(latest_sbom)
+    if ! sbom_is_current "$SBOM_FILE"; then
+        check_failure "No current CycloneDX SBOM after generation" "$SBOM_DIR" "Run: task generate:sbom"
+        exit 1
+    fi
 fi
 
 echo "  SBOM: $(basename "$SBOM_FILE")"
 echo "  Severity threshold: $SEVERITY"
 echo ""
 
-# Run grype scan
-# --fail-on: exit 1 if vulnerabilities at or above this severity
-# --only-fixed: only show vulnerabilities with available fixes
-if ! run_check "grype sbom:${SBOM_FILE} --fail-on ${SEVERITY} 2>&1"; then
-    # Check if there are actual vulnerabilities vs other errors
-    if echo "$CHECK_OUTPUT" | grep -qE "^\s*(Critical|High|Medium|Low)\s+[0-9]+"; then
-        # Count vulnerabilities by severity
-        CRITICAL=$(echo "$CHECK_OUTPUT" | grep -c "Critical" || echo "0")
-        HIGH=$(echo "$CHECK_OUTPUT" | grep -c "High" || echo "0")
-        MEDIUM=$(echo "$CHECK_OUTPUT" | grep -c "Medium" || echo "0")
-        LOW=$(echo "$CHECK_OUTPUT" | grep -c "Low" || echo "0")
-
+# Grype reserves exit 2 for --fail-on findings. Table columns and diagnostic
+# wording can change, so use the status and keep the original failure details.
+status=0
+output=$(grype "sbom:$SBOM_FILE" --fail-on "$SEVERITY" 2>&1) || status=$?
+case "$status" in
+    0)
+        check_success "No vulnerabilities at or above '$SEVERITY' severity"
+        ;;
+    2)
         check_failure \
-            "Vulnerabilities found (Critical:$CRITICAL High:$HIGH Medium:$MEDIUM Low:$LOW)" \
-            "$CHECK_OUTPUT" \
-            "Update vulnerable dependencies:"$'\n'"  go get -u <package>@latest"$'\n'"  go mod tidy"$'\n'"Or set GRYPE_SEVERITY=critical to only fail on critical"
+            "Vulnerabilities found at or above '$SEVERITY' severity" \
+            "$output" \
+            "Review the affected packages and update the dependencies or Go toolchain."
         exit 1
-    else
-        # Some other error (network, database, etc.)
+        ;;
+    *)
         check_failure \
-            "Grype scan failed" \
-            "$CHECK_OUTPUT" \
-            "Check network connection and try: grype db update"
+            "Grype scan failed (exit $status)" \
+            "$output" \
+            "Resolve the Grype error above and rerun task check:sbom:vulns."
         exit 1
-    fi
-fi
-
-# Get summary even on success
-VULN_COUNT=$(echo "$CHECK_OUTPUT" | grep -cE "Critical|High|Medium|Low" 2>/dev/null || true)
-VULN_COUNT=${VULN_COUNT:-0}
-if [[ "$VULN_COUNT" =~ ^[0-9]+$ ]] && [[ "$VULN_COUNT" -gt 0 ]]; then
-    check_success "No vulnerabilities at or above '$SEVERITY' severity ($VULN_COUNT lower-severity found)"
-else
-    check_success "No vulnerabilities found"
-fi
+        ;;
+esac
