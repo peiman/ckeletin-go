@@ -46,6 +46,8 @@ const (
 func isolateSubprocessEnv(dir string, extra ...string) []string {
 	env := append(os.Environ(),
 		"HOME="+dir,
+		"XDG_STATE_HOME="+filepath.Join(dir, "state"),
+		"LOCALAPPDATA="+filepath.Join(dir, "state"),
 		"XDG_CONFIG_HOME="+filepath.Join(dir, ".config"),
 	)
 	return append(env, extra...)
@@ -174,9 +176,7 @@ func TestRun_AuditOpenFailure_FailsClosed(t *testing.T) {
 			"--log-file-enabled",
 			"--log-file-path", os.Getenv(auditOpenFailPathEnv),
 		}
-		if mode == "json" {
-			args = append(args, "--output", "json")
-		}
+		args = append(args, "--output", mode)
 		cmd.RootCmd.SetArgs(args)
 		os.Exit(run())
 	}
@@ -266,7 +266,7 @@ func TestRun_DefaultAuditFile(t *testing.T) {
 		os.Exit(run())
 	}
 
-	logName := filepath.Join("logs", "ckeletin-go.log")
+	logName := filepath.Join("state", "ckeletin-go", "logs", "app.log")
 	envKeys := []string{
 		cmd.EnvPrefix() + "_APP_LOG_FILE_ENABLED",
 		cmd.EnvPrefix() + "_APP_LOG_FILE_PATH",
@@ -274,6 +274,8 @@ func TestRun_DefaultAuditFile(t *testing.T) {
 
 	t.Run("fresh command", func(t *testing.T) {
 		home := t.TempDir()
+		// A caller can have its own file named logs, even on a writable volume.
+		require.NoError(t, os.WriteFile(filepath.Join(home, "logs"), []byte("caller"), 0o600))
 		proc := exec.Command(os.Args[0], "-test.run=^TestRun_DefaultAuditFile$")
 		proc.Dir = home
 		proc.Env = dropEnv(isolateSubprocessEnv(home, defaultAuditRunEnv+"=1"), envKeys...)
@@ -314,9 +316,7 @@ func TestRun_DefaultAuditFile(t *testing.T) {
 func TestRun_DefaultAuditUnwritable(t *testing.T) {
 	if mode := os.Getenv(defaultAuditBadDirEnv); mode != "" {
 		args := []string{"ping"}
-		if mode == "json" {
-			args = append(args, "--output", "json")
-		}
+		args = append(args, "--output", mode)
 		cmd.RootCmd.SetArgs(args)
 		os.Exit(run())
 	}
@@ -324,7 +324,7 @@ func TestRun_DefaultAuditUnwritable(t *testing.T) {
 	for _, mode := range []string{"json", "text"} {
 		t.Run(mode, func(t *testing.T) {
 			home := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(home, "logs"), []byte("x"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(home, "state"), []byte("x"), 0o600))
 
 			proc := exec.Command(os.Args[0], "-test.run=^TestRun_DefaultAuditUnwritable$")
 			proc.Dir = home

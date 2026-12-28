@@ -16,8 +16,8 @@
 # When adopting a spec, copy its spec/requirements.json unchanged to
 # conformance/requirements.json, update the mapping and its digest, then run
 # task generate:conformance-report and task conform.
-spec_version: "0.17.1"
-spec_sha256: "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956"
+spec_version: "0.20.0"
+spec_sha256: "551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1"
 
 requirements:
   # ═══════════════════════════════════════════════════════════════
@@ -133,10 +133,8 @@ requirements:
     status: declared
     enforcement_level: honor-system
     evidence: >
-      ADR-014 enforcement audit: 12/14 ADRs fully automated,
-      1 partial (ADR-008 GoReleaser), 1 honor system (ADR-007 Bubble Tea).
-      23 automated checks run via task check. Enforcement coverage is
-      verified by human review of the audit table, not a targeted check.
+      ADR-014 lists the enforcement mechanism and remaining gaps for
+      each framework decision. Review whether more can be automated.
     checks: []
     violation_tests: []
     violation_evidence: >
@@ -168,30 +166,28 @@ requirements:
   CKSPEC-ENF-003:
     title: "Document enforcement gaps"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      ADR-014 enforcement audit table documents gaps explicitly.
-      ADR-007: honor system. ADR-008: partial. Gap documentation
-      is verified by human review of the audit table.
+      The framework audit check requires a gap for every partial or
+      honor-system row. Review whether each explanation describes the
+      remaining work and why it cannot be automated.
     checks:
-      - "grep -qiE 'gap|honor.system|partial' .ckeletin/docs/adr/014-adr-enforcement-policy.md"
-    violation_tests: []
-    violation_evidence: >
-      If ADR-014 stops documenting gaps, the grep check fails.
+      - "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
+    violation_tests:
+      - "test/conformance/audit_test.go::TestEnforcementAuditInventory"
 
   CKSPEC-ENF-004:
     title: "Enforcement audit table"
     status: declared
-    enforcement_level: script
+    enforcement_level: test
     evidence: >
-      ADR-014 contains living enforcement audit table tracking
-      all 14 ADRs with enforcement mechanism, status, and gaps.
-      Table existence verified by review.
+      TestEnforcementAudit compares the numbered framework ADR files with
+      ADR-014 by ID and checks mechanisms, statuses and outstanding gaps.
+      Review whether the listed mechanisms actually enforce each decision.
     checks:
-      - "grep -qiE 'audit table|enforcement.*audit' .ckeletin/docs/adr/014-adr-enforcement-policy.md"
-    violation_tests: []
-    violation_evidence: >
-      If the ADR-014 audit table is removed, the grep check fails.
+      - "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
+    violation_tests:
+      - "test/conformance/audit_test.go::TestEnforcementAuditInventory"
 
   CKSPEC-ENF-005:
     title: "Conformance mapping completeness"
@@ -637,19 +633,26 @@ requirements:
       ckeletin-go exposes a `catalog` command (cmd/catalog.go) that emits its
       command surface as the data of an OUT-002 success envelope
       (`catalog --output json`), derived from the live cobra command tree
-      (RootCmd) - the same tree the parser uses - so the catalog cannot drift
-      from the actual surface (anti-drift is structural, not tested-in). The
+      (RootCmd). Hidden flags are filtered. The catalog omits optional
+      exclusive_groups and value_count. Flag relationships and total
+      positional counts remain unknown to callers. The
       shared schema types live in .ckeletin/pkg/catalog (Catalog/Command/Flag),
       matching the cross-implementation contract agreed with ckeletin-rust: the
       required core (long/required/takes_value) is always present and optional
-      fields (short/description/default) are omitted when absent. Derivation and
-      schema are verified by cmd/catalog_test.go and .ckeletin/pkg/catalog.
+      fields (short/description/default) are omitted when absent.
+      TestCatalogJSONMatchesParser compares emitted JSON paths recursively
+      with available Cobra commands, excluding help. It checks visible global
+      and local flags at their own paths, including requiredness and value
+      consumption. The file removal test checks presence only.
     checks:
       - "test -f cmd/catalog.go"
       - "test -f .ckeletin/pkg/catalog/catalog.go"
       - "grep -q 'MustAddToRoot(catalogCmd)' cmd/catalog.go"
+      - "go test -count=1 ./cmd -run '^TestCatalogJSONMatchesParser$'"
     violation_tests:
       - "test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved"
+      - "cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath"
+      - "cmd/catalog_test.go::TestViolation_AGENT006_MissingLocalFlag"
 
   CKSPEC-AGENT-007:
     title: "Scaffold artifact ownership boundary"
@@ -695,12 +698,15 @@ requirements:
   CKSPEC-CL-001:
     title: "CHANGELOG.md in repository root"
     status: declared
-    enforcement_level: script
-    evidence: "CHANGELOG.md exists in repository root."
+    enforcement_level: test
+    evidence: >
+      The history check reads CHANGELOG.md at the repository root.
+      A nested changelog cannot substitute for it. Whether maintainers
+      treat the root history as authoritative requires separate evidence.
     checks:
-      - "test -f CHANGELOG.md"
+      - "go test -count=1 -run '^TestChangelog' ./test/conformance"
     violation_tests:
-      - "test/conformance/violation_test.go::TestViolation_CL001_MissingChangelogMd"
+      - "test/conformance/history_test.go::TestChangelogRequiresRoot"
 
   CKSPEC-CL-002:
     title: "Keep a Changelog format"

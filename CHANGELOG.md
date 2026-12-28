@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The JSON catalog describes the optional shell for `completion` and lists its accepted values. New projects can register one positional argument with `withPositional`.
+
 ### Changed
+
+- The conformance check compares the framework audit with the numbered decisions and flags missing enforcement details.
+
+- The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
+
+- The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.
 
 - Framework releases run conformance against the current spec before committing or tagging the prepared version. A failed gate restores the previous version and changelog.
 
@@ -17,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The spec 0.16.0 report identifies declarations and the spec digest. Check results and human review have separate evidence. A reviewer may approve the changelog unchanged.
 
 ### Fixed
+
+- Default audit logs now use per-user application state, so commands work in read-only directories. Explicit destinations still take precedence. Existing logs stay where they are.
+
+- Projects without `internal/config/commands` can regenerate framework keys and schemas. If the package exists, a broken import still stops generation and the update preview.
+
+- Concurrent checks save timing history through separate temporary files. On Windows, writers that shared a timestamp could lose the entire history.
 
 - The guide check catches direct provider instructions beside a file reference and accepts neutral text such as `nextCursor`. Other wording still needs review.
 

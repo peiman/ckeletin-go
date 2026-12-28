@@ -119,6 +119,26 @@ jobs:
           fi
           echo "$INSTALL_DIR" >> "$GITHUB_PATH"
 
+      - name: Verify concurrent timing saves on Windows
+        if: inputs.consumer && runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -v -count=1 -run '^TestTimingHistory_(Save_SameTimestamp|Concurrency)$' ./internal/check | tee "$RUNNER_TEMP/timing.log"
+          grep -q '^--- PASS: TestTimingHistory_Save_SameTimestamp ' "$RUNNER_TEMP/timing.log"
+          grep -q -- '--- PASS: TestTimingHistory_Concurrency/concurrent_save_does_not_panic ' "$RUNNER_TEMP/timing.log"
+
+      - name: Verify configuration lookup and default audit logs
+        if: inputs.consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -v -count=1 -run '^TestBinaryNameLdflagsDrivesConfigDir$' ./test/integration | tee "$RUNNER_TEMP/config-dir.log"
+          grep -q '^--- PASS: TestBinaryNameLdflagsDrivesConfigDir ' "$RUNNER_TEMP/config-dir.log"
+          go test -v -count=1 -run '^TestRun_DefaultAudit(File|Unwritable)$' . | tee "$RUNNER_TEMP/audit.log"
+          grep -q '^--- PASS: TestRun_DefaultAuditFile ' "$RUNNER_TEMP/audit.log"
+          grep -q '^--- PASS: TestRun_DefaultAuditUnwritable ' "$RUNNER_TEMP/audit.log"
+
       - name: Verify the updater and offline conformance fixture
         if: inputs.consumer
         shell: bash
@@ -134,7 +154,7 @@ jobs:
           go test -v -count=1 -run '^TestFrameworkLocalDiff_.*$' ./test/integration | tee "$RUNNER_TEMP/updates.log"
           grep -q '^--- PASS: TestFrameworkLocalDiff_' "$RUNNER_TEMP/updates.log"
 
-      - uses: peiman/ckeletin/.github/actions/consumer@35521a5d7000b14365cf28e2c6369e01d9588793
+      - uses: peiman/ckeletin/.github/actions/consumer@babef05bd732c5787030b8088f48a083cf4db077
         if: inputs.consumer
         with:
           suite: native

@@ -7,9 +7,8 @@
 //
 // `catalog` command — emits the machine-readable command catalog
 // (CKSPEC-AGENT-006), derived from the SAME cobra command tree the parser uses
-// (RootCmd). Because the catalog and the parser read one tree, the catalog
-// cannot drift from the actual command set: anti-drift is structural, not
-// tested-in.
+// (RootCmd). A traversal or rendering change can still omit a command or
+// flag. TestCatalogJSONMatchesParser checks the emitted JSON against Cobra.
 //
 // The Catalog *types* are the framework's shared schema (.ckeletin/pkg/catalog);
 // this file is the cobra-specific walk — the only implementation-dependent part.
@@ -20,6 +19,8 @@
 package cmd
 
 import (
+	"strings"
+
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/catalog"
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/output"
 	"github.com/spf13/cobra"
@@ -32,10 +33,9 @@ var catalogCmd = &cobra.Command{
 	Long: `Emit the CLI's own command surface as structured data (CKSPEC-AGENT-006).
 
 The catalog enumerates every command, its subcommands, and flags — which are
-required and which take a value — derived from the actual command definitions so
-it cannot drift from the real surface. With --output json it is the data of a
-success envelope, letting an agent discover the full capability surface without
-parsing human --help text.`,
+required and which take a value. Commands can also describe positional
+arguments. Use command help when positional metadata is absent.
+With --output json the catalog is the data of a success envelope.`,
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
 	RunE:         runCatalog,
@@ -78,13 +78,59 @@ func walkCommands(cmds []*cobra.Command) []catalog.Command {
 			continue
 		}
 		out = append(out, catalog.Command{
-			Name:        c.Name(),
-			Description: c.Short,
-			Flags:       catalogFlags(c.LocalNonPersistentFlags()),
-			Commands:    walkCommands(c.Commands()),
+			Name:           c.Name(),
+			Description:    c.Short,
+			Flags:          catalogFlags(c.LocalNonPersistentFlags()),
+			PositionalArgs: catalogPositionals(c),
+			Commands:       walkCommands(c.Commands()),
 		})
 	}
 	return out
+}
+
+const (
+	requiredArg = "ckeletin.positional.required"
+	optionalArg = "ckeletin.positional.optional"
+)
+
+// withPositional registers a single argument. Cobra validators are opaque,
+// so the catalog must not infer arity from a usage string or run a validator.
+func withPositional(cmd *cobra.Command, name string, required bool) *cobra.Command {
+	if cmd.Args != nil || name == "" || strings.ContainsAny(name, " \t\n") {
+		panic("withPositional requires one name and an unset Args validator")
+	}
+	if cmd.Annotations == nil {
+		cmd.Annotations = make(map[string]string)
+	}
+	label := strings.ToUpper(name)
+	if required {
+		cmd.Annotations[requiredArg] = name
+		cmd.Use += " " + label
+		cmd.Args = cobra.ExactArgs(1)
+	} else {
+		cmd.Annotations[optionalArg] = name
+		cmd.Use += " [" + label + "]"
+		cmd.Args = cobra.MaximumNArgs(1)
+	}
+	cmd.Args = cobra.MatchAll(cmd.Args, cobra.OnlyValidArgs)
+	return cmd
+}
+
+func catalogPositionals(cmd *cobra.Command) []catalog.Positional {
+	name, required := cmd.Annotations[requiredArg]
+	if !required {
+		name = cmd.Annotations[optionalArg]
+	}
+	if name == "" {
+		return nil
+	}
+	// Match cobra.OnlyValidArgs, which strips tab-separated descriptions.
+	arg := catalog.Positional{Name: name, Required: required}
+	for _, choice := range cmd.ValidArgs {
+		value, _, _ := strings.Cut(choice, "\t")
+		arg.PossibleValues = append(arg.PossibleValues, value)
+	}
+	return []catalog.Positional{arg}
 }
 
 // includeInCatalog drops cobra's auto-generated `help` command and any hidden or

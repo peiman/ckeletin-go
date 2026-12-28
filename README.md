@@ -87,7 +87,7 @@ task check         → Single gateway that catches all violations
 
 - **Determinism**: `task test` always runs the right flags. Agents don't guess `go test -race -coverprofile=... -count=1 ./...`
 - **Architectural memory**: ADRs explain *why* patterns exist, preventing agents from optimizing away guardrails they don't understand
-- **Automated enforcement**: 14 ADRs, each with machine-checkable validation. No honor system
+- **Enforcement** is tracked in the [framework audit](.ckeletin/docs/adr/014-adr-enforcement-policy.md#enforcement-audit), including decisions that still need human judgment.
 - **Framework evolution**: `task ckeletin:update` improves the AI configuration alongside everything else
 
 ### Using With AI Agents
@@ -265,6 +265,17 @@ export MYAPP_APP_LOG_LEVEL="debug"           # Environment override
 ./myapp ping --message "Hi there!" --color yellow  # Flag override
 ```
 
+By default, `myapp` writes its audit log under the current user's state directory.
+On macOS and Linux, look in `$XDG_STATE_HOME/myapp/logs/app.log` or
+`~/.local/state/myapp/logs/app.log` if the variable is missing or relative.
+On Windows, look in `%LOCALAPPDATA%\myapp\logs\app.log` (fallback
+`%USERPROFILE%\AppData\Local`). The `<user-state>` shown in help represents
+this location. No log directory is needed in the caller's folder.
+
+Use `--log-file-path`, `MYAPP_APP_LOG_FILE_PATH` or `app.log.file_path` to choose
+a different file. Explicit relative paths still resolve from the working directory.
+An inaccessible destination stops the command before it runs.
+
 See [Configuration Reference](docs/configuration.md) for all options, auto-generated docs, and config templates.
 
 ---
@@ -279,6 +290,14 @@ Built-in commands: `ping` (demo), `config validate` (file + per-option validatio
 ./myapp catalog
 task doctor
 ```
+
+For a command with one positional argument, use
+`withPositional(cmd, "id", true)` in the command layer before registration.
+Pass the bare command name in `Use` and leave `Args` unset. The helper sets
+the help label and validation, and publishes the name and requiredness in
+`positional_args`. Set `ValidArgs` first for a fixed choice list, as in
+`completion`. With custom validators the field is omitted. Check command
+help before assuming a missing field means no arguments.
 
 Add new commands with `task generate:command name=mycommand`. See [Command Reference](docs/commands.md) for details.
 
@@ -306,12 +325,14 @@ Your project code and the framework layer are independent:
 
 ```bash
 task ckeletin:update:dry-run             # Preview changes (safe)
-task ckeletin:update:check-compatibility # Build and run the selected project task
+task ckeletin:update:check-compatibility # Prepare, build and test in a temporary copy
 task ckeletin:update                     # Apply update (creates a commit)
 task ckeletin:update discard_local=1     # Discard a committed local framework edit
 ```
 
-Set [`PREVIEW_TASK`](docs/framework-updates.md#step-2-check-compatibility) to require a project task in the temporary copy before replacement. The default preview builds the candidate.
+Projects with [only framework settings](docs/framework-updates.md#projects-without-command-options) can omit `internal/config/commands`. If present, the package must compile.
+
+Set [`PREVIEW_TASK`](docs/framework-updates.md#step-2-check-compatibility) to require a project task in the temporary copy before replacement. The default preview prepares the candidate, builds the application and tests the framework.
 
 A local edit under `.ckeletin/` stops the update until you keep it or pass `discard_local=1` for a committed difference. Uncommitted changes always stop. Project defaults live in `internal/projectdefaults/ckeletin-project.toml`, outside the framework tree.
 

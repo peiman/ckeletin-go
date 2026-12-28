@@ -588,31 +588,6 @@ func TestViolation_TEST003_MockFrameworkImport(t *testing.T) {
 	assert.ElementsMatch(t, want, got)
 }
 
-// ---------------------------------------------------------------------------
-// CKSPEC-CL-001: CHANGELOG.md in repository root
-// Enforcement: test -f CHANGELOG.md (script level)
-// Violation: CHANGELOG.md doesn't exist
-// ---------------------------------------------------------------------------
-
-func TestViolation_CL001_MissingChangelogMd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("violation tests modify the source tree")
-	}
-
-	root := projectRoot(t)
-	src := filepath.Join(root, "CHANGELOG.md")
-	tmp := filepath.Join(root, "CHANGELOG.md.violation_bak")
-
-	require.NoError(t, os.Rename(src, tmp))
-	defer func() {
-		os.Rename(tmp, src)
-	}()
-
-	output, exitCode := runCheck(t, "test", "-f", "CHANGELOG.md")
-	assert.NotEqual(t, 0, exitCode,
-		"test -f CHANGELOG.md should fail when file is missing\nOutput: %s", output)
-}
-
 // A negative test must never replace a real offline spec with its fixture.
 func requireCacheUnchanged(t *testing.T) {
 	t.Helper()

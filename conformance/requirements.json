@@ -1,6 +1,6 @@
 {
-  "spec_version": "0.17.1",
-  "content_sha256": "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956",
+  "spec_version": "0.20.0",
+  "content_sha256": "551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1",
   "requirements": [
     {
       "id": "CKSPEC-AGENT-001",
@@ -49,7 +49,8 @@
       "level": "SHOULD",
       "verification": "automated",
       "domain": "Agent Readiness",
-      "since": "v0.8.0"
+      "since": "v0.8.0",
+      "modified": "v0.19.0"
     },
     {
       "id": "CKSPEC-AGENT-007",
@@ -121,9 +122,10 @@
       "id": "CKSPEC-CL-001",
       "title": "CHANGELOG.md in repository root",
       "level": "MUST",
-      "verification": "automated",
+      "verification": "partial",
       "domain": "Changelog",
-      "since": "v0.1.2"
+      "since": "v0.1.2",
+      "modified": "v0.20.0"
     },
     {
       "id": "CKSPEC-CL-002",

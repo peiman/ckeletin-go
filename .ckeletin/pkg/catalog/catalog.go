@@ -55,12 +55,20 @@ type Flag struct {
 	PossibleValues []string `json:"possible_values,omitempty"`
 }
 
+// Positional describes one value in parser order.
+type Positional struct {
+	Name           string   `json:"name"`
+	Required       bool     `json:"required"`
+	PossibleValues []string `json:"possible_values,omitempty"`
+}
+
 // Command is a command and its subcommands.
 type Command struct {
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Flags       []Flag    `json:"flags"`
-	Commands    []Command `json:"commands"`
+	Name           string       `json:"name"`
+	Description    string       `json:"description"`
+	Flags          []Flag       `json:"flags"`
+	PositionalArgs []Positional `json:"positional_args,omitempty"`
+	Commands       []Command    `json:"commands"`
 }
 
 // Catalog is the whole command surface of a CLI — the data of an OUT-002 success

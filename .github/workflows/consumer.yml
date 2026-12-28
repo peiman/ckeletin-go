@@ -37,4 +37,4 @@ jobs:
         run: |
           pipx install semgrep==1.161.0
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - uses: peiman/ckeletin/.github/actions/consumer@35521a5d7000b14365cf28e2c6369e01d9588793
+      - uses: peiman/ckeletin/.github/actions/consumer@babef05bd732c5787030b8088f48a083cf4db077

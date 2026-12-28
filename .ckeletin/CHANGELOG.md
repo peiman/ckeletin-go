@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Added
 
+- Catalog commands can carry ordered positional arguments with names, requiredness and optional choices. The field is omitted for commands without structured metadata.
+
 - Regression tests cover generated project documentation, upstream links and the callable release gate.
 
 - Version comparisons identify the upstream revision. Update results identify the selected commit even when the framework version stays the same. Equal versions no longer imply that the framework files match.
@@ -16,6 +18,16 @@ Only framework changes are tracked here — project-level changes belong in the 
 - Set `PREVIEW_TASK` in the project Taskfile to run a consumer check against the candidate during compatibility checks and before replacement. A rejection leaves the current framework in place.
 
 ### Fixed
+
+- Default audit logs now use per-user application state, so commands work in read-only directories. Explicit destinations still take precedence. Existing logs stay where they are. Projects with audit tests that expect `./logs` should set `XDG_STATE_HOME` and `LOCALAPPDATA` to a test directory and check `<app>/logs/app.log` there. Pass the output mode explicitly in audit failure tests.
+
+- Projects without `internal/config/commands` can regenerate framework keys and schemas. If the package exists, a broken import still stops generation and the update preview.
+
+- A compatibility check could pass even when configuration generation or framework tests would fail during installation. Preview and direct updates now run these steps in a copy before replacement. The installed updater provides this protection after upgrading.
+
+- The shell lock check now skips lines without `mkdir` before starting Bash subprocesses. This reduces the time spent scanning scripts on Windows.
+
+- The development installer reads actual version defaults from the Taskfile and installs both tools needed by `task test`, including `gocovmerge`. It respects Go's configured binary directory.
 
 - Framework updates preserve the upstream repository and badge in the scaffold writer when applying a consumer name.
 

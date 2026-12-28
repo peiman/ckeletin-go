@@ -200,10 +200,11 @@ tasks:
         }
         OLD_VERSION=$(framework_version)
 
+        RESULT_TARGET=
         update_stopped() {
           # A nested task can end with a color reset and no newline.
           printf '\n'
-          printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"kept":false,"committed":false,"discarded":false}\n' "$1" "$OLD_VERSION"
+          printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"kept":false,"committed":false,"discarded":false%s}\n' "$1" "$OLD_VERSION" "${RESULT_TARGET:-}"
           exit 1
         }
 
@@ -217,6 +218,7 @@ tasks:
           update_stopped unknown_ref
         fi
         CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || update_stopped unknown_ref
+        RESULT_TARGET=',"target_revision":"'"$CHECKOUT_REF"'"'
         echo "Target revision: $CHECKOUT_REF"
 
         # Module files and the architecture config can be changed by this update.
@@ -226,10 +228,15 @@ tasks:
           update_stopped local_project_changes
         fi
 
-        # Check the resolved commit, even when replacing a committed local edit.
-        if [ -n "$CONSUMER_GATE" ]; then
-          bash .ckeletin/scripts/preview-gate.sh "$CHECKOUT_REF" "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$CONSUMER_GATE" || update_stopped consumer_gate
-        fi
+        # Always verify the resolved candidate before removing any file.
+        # Exit 42 identifies a veto by the project's optional gate.
+        bash .ckeletin/scripts/preview-gate.sh "$CHECKOUT_REF" "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$CONSUMER_GATE" || {
+          if [ "$?" = 42 ]; then
+            update_stopped consumer_gate
+          fi
+          echo "Candidate failed verification. The installed framework is unchanged."
+          update_stopped preflight_failed
+        }
 
         NEW_VERSION=unknown
         KEPT=false
@@ -240,6 +247,12 @@ tasks:
         }
 
         echo "   Applying framework update ($UPDATE_TARGET)..."
+        # Keep the same recipe even if the candidate changes or predates it.
+        BUILD_DIR=$({{._UPDATE_MKTEMP}} -d) || prepare_failed
+        trap 'rm -rf "$BUILD_DIR"' EXIT
+        STEPS="$BUILD_DIR/prepare-update.sh"
+        cp .ckeletin/scripts/prepare-update.sh "$STEPS" || prepare_failed
+
         # checkout alone leaves files that exist only in the local tree.
         git rm -r --quiet -- .ckeletin || prepare_failed
         git checkout "$CHECKOUT_REF" -- .ckeletin/ || prepare_failed
@@ -247,35 +260,7 @@ tasks:
         # Capture new version for changelog diff
         KEPT=true
         NEW_VERSION=$(framework_version)
-
-        echo "   Updating module paths (AST-based import rewriting)..."
-        go run ./.ckeletin/scripts/rewrite-imports/ -old "$UPSTREAM_MODULE" -new "$CURRENT_MODULE" -dir .ckeletin || prepare_failed
-
-        # Re-apply the names task init wrote. Checkout brings the upstream
-        # module path and binary name back into markdown, YAML, and Go files
-        # (including tests). Leaving those names is a framework diff with no
-        # changelog edit, so task check fails after a same-version update.
-        # NOTE: String split prevents scaffold-init from replacing this name.
-        UPSTREAM_NAME="ckeletin""-go"
-        CURRENT_NAME=$(grep 'BINARY_NAME:' Taskfile.yml | head -1 | awk '{print $2}')
-        if [ -n "$CURRENT_NAME" ] && [ "$CURRENT_NAME" != "$UPSTREAM_NAME" ]; then
-          echo "   Updating derived names ($UPSTREAM_NAME → $CURRENT_NAME)..."
-          bash .ckeletin/scripts/rewrite-derived-names.sh \
-            "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$UPSTREAM_NAME" "$CURRENT_NAME" .ckeletin || prepare_failed
-        fi
-
-        echo "   Updating module dependencies..."
-        go mod tidy || prepare_failed
-
-        # The public generate task also formats application files. Only format
-        # the generated framework file here.
-        if [ -f .ckeletin/scripts/generate-config-constants.go ] && [ -d .ckeletin/pkg/config ]; then
-          CKELETIN_CONSTANTS_OUT=.ckeletin/pkg/config/keys_generated.go go run .ckeletin/scripts/generate-config-constants.go || prepare_failed
-          gofmt -w .ckeletin/pkg/config/keys_generated.go || prepare_failed
-        fi
-        if [ -f .ckeletin/scripts/migrate-post-update.sh ]; then
-          bash .ckeletin/scripts/migrate-post-update.sh || prepare_failed
-        fi
+        bash "$STEPS" prepare "$UPSTREAM_MODULE" "$CURRENT_MODULE" || prepare_failed
 
         # Use the same explicit paths at every step. Other staged work stays staged.
         set -- .ckeletin go.mod
@@ -289,14 +274,12 @@ tasks:
           echo "✅ Framework is already up-to-date!"
           printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","target_revision":"%s","kept":false,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
         else
-          BUILD_DIR=$({{._UPDATE_MKTEMP}} -d) || prepare_failed
-          trap 'rm -rf "$BUILD_DIR"' EXIT
-          if ! go build -o "$BUILD_DIR/" ./...; then
+          if ! bash "$STEPS" build "$BUILD_DIR"; then
             echo "Build failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
             printf 'CKELETIN_UPDATE_RESULT={"status":"build_failed","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
             exit 1
           fi
-          if ! go test ./.ckeletin/pkg/... ./.ckeletin/scripts/...; then
+          if ! bash "$STEPS" test; then
             echo "Framework tests failed. Inspect the staged update and .ckeletin/CHANGELOG.md."
             printf 'CKELETIN_UPDATE_RESULT={"status":"test_failed","from":"%s","to":"%s","target_revision":"%s","kept":true,"committed":false,"discarded":%s}\n' "$OLD_VERSION" "$NEW_VERSION" "$CHECKOUT_REF" "$DISCARDED"
             exit 1

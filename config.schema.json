@@ -145,7 +145,7 @@
               "type": "integer"
             },
             "file_path": {
-              "default": "./logs/ckeletin-go.log",
+              "default": "\u003cuser-state\u003e/ckeletin-go/logs/app.log",
               "description": "Path to the log file (created with secure 0600 permissions)",
               "examples": [
                 "/var/log/ckeletin-go/app.log"

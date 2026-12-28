@@ -16,12 +16,11 @@ import (
 )
 
 // completionCmd generates shell completion scripts.
-var completionCmd = &cobra.Command{
+var completionCmd = withPositional(&cobra.Command{
 	Use:                   "completion",
 	Short:                 "Generate the autocompletion script for the specified shell",
 	DisableFlagsInUseLine: true,
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
-	Args:                  cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// Default to bash when no shell is given (preserves prior behavior).
 		shell := "bash"
@@ -46,7 +45,7 @@ var completionCmd = &cobra.Command{
 			Msg("Completion delivered")
 		return nil
 	},
-}
+}, "shell", false)
 
 func generateCompletion(root *cobra.Command, shell string, out io.Writer) error {
 	switch shell {

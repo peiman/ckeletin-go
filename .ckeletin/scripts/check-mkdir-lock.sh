@@ -150,6 +150,9 @@ check_file() {
     local number=0 line code part rest
     while IFS= read -r line || [ -n "$line" ]; do
         number=$((number + 1))
+        # Every diagnostic needs a literal mkdir. Avoid per-line subshells
+        # on unrelated lines, especially under Git Bash on Windows.
+        [[ $line == *mkdir* ]] || continue
         code=$(code_without_comment "$line")
         if [ -z "${code//[[:space:]]/}" ]; then
             continue

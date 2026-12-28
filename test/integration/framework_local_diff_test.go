@@ -112,7 +112,7 @@ func setupFrameworkFixture(t *testing.T, tasks bool) (upstream, downstream strin
 	}
 	if tasks {
 		require.NoError(t, os.MkdirAll(filepath.Join(ckeletin, "scripts", "lib"), 0o755))
-		for _, name := range []string{"Taskfile.yml", "scripts/lib/extract-archive.sh", "scripts/preview-gate.sh", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
+		for _, name := range []string{"Taskfile.yml", "scripts/lib/extract-archive.sh", "scripts/preview-gate.sh", "scripts/prepare-update.sh", "scripts/framework-local-diff.sh", "scripts/migrate-post-update.sh"} {
 			b, err := os.ReadFile(filepath.Join(localDiffRoot(t), ".ckeletin", name))
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(filepath.Join(ckeletin, name), b, 0o644))
@@ -648,14 +648,7 @@ func TestFrameworkLocalDiff_FailedValidationNeverCommits(t *testing.T) {
 	upstream, dir := setupFrameworkFixture(t, true)
 	require.NoError(t, os.WriteFile(filepath.Join(upstream, ".ckeletin", "pkg", "bad_test.go"), []byte("package example\nimport \"testing\"\nfunc TestBad(t *testing.T){ t.Fatal(\"bad candidate\") }\n"), 0o644))
 	advanceUpstreamVersion(t, upstream, "0.3.0")
-	old := gitHead(t, dir)
-	cmd := exec.Command("task", "--silent", "ckeletin:update")
-	cmd.Dir, cmd.Env = dir, localDiffEnv()
-	out, err := cmd.CombinedOutput()
-	require.Error(t, err, string(out))
-	assert.Contains(t, string(out), "bad candidate")
-	assert.Equal(t, old, gitHead(t, dir))
-	assert.Equal(t, false, localDiffResult(t, string(out))["committed"])
+	assertCandidateRefused(t, dir, gitHead(t, upstream), "bad candidate")
 }
 
 func TestFrameworkLocalDiff_FailedPreparationNeverCommits(t *testing.T) {
@@ -676,27 +669,42 @@ func TestFrameworkLocalDiff_FailedPreparationNeverCommits(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "scripts", "generate-config-constants.go"),
 		[]byte("//go:build ignore\n\npackage main\nfunc main(){ panic(\"broken generator\") }\n"), 0o644))
 	advanceUpstreamVersion(t, upstream, "0.3.0")
-	old := gitHead(t, dir)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("mine\n"), 0o644))
+	assertCandidateRefused(t, dir, gitHead(t, upstream), "broken generator")
+}
+
+// A working application need not import the generator or the framework tests.
+// Both preview and direct update must catch those defects before checkout.
+func assertCandidateRefused(t *testing.T, dir, ref, diagnostic string) {
+	t.Helper()
+	head := gitHead(t, dir)
+	note := filepath.Join(dir, "notes.txt")
+	require.NoError(t, os.WriteFile(note, []byte("staged\n"), 0o644))
 	nudgeRunGit(t, dir, "add", "notes.txt")
-	cmd := exec.Command("task", "--silent", "ckeletin:update")
-	cmd.Dir, cmd.Env = dir, localDiffEnv()
-	out, err := cmd.CombinedOutput()
-	require.Error(t, err, string(out))
-	require.Contains(t, string(out), "broken generator")
-	assert.Equal(t, old, gitHead(t, dir))
-	assert.Equal(t, 1, strings.Count(string(out), "CKELETIN_UPDATE_RESULT="))
-	result := localDiffResult(t, string(out))
-	assert.Equal(t, "prepare_failed", result["status"])
-	assert.Equal(t, "0.2.0", result["from"])
-	assert.Equal(t, "0.3.0", result["to"])
-	assert.Equal(t, false, result["committed"])
-	assert.Equal(t, false, result["discarded"])
-	staged := exec.Command("git", "show", ":notes.txt")
-	staged.Dir = dir
-	contents, err := staged.Output()
-	require.NoError(t, err)
-	assert.Equal(t, "mine\n", string(contents))
+	require.NoError(t, os.WriteFile(note, []byte("working\n"), 0o644))
+	before := gitPorcelain(t, dir)
+	for _, action := range []string{"ckeletin:update:check-compatibility", "ckeletin:update"} {
+		cmd := exec.Command("task", "--silent", action, "version="+ref)
+		cmd.Dir, cmd.Env = dir, localDiffEnv()
+		out, err := cmd.CombinedOutput()
+		require.Error(t, err, string(out))
+		require.Contains(t, string(out), diagnostic)
+		assert.Equal(t, head, gitHead(t, dir))
+		assert.Equal(t, before, gitPorcelain(t, dir))
+		staged := exec.Command("git", "show", ":notes.txt")
+		staged.Dir = dir
+		contents, err := staged.Output()
+		require.NoError(t, err)
+		assert.Equal(t, "staged\n", string(contents))
+		working, err := os.ReadFile(note)
+		require.NoError(t, err)
+		assert.Equal(t, "working\n", string(working))
+		if action == "ckeletin:update" {
+			require.Equal(t, 1, strings.Count(string(out), "CKELETIN_UPDATE_RESULT="))
+			result := localDiffResult(t, string(out))
+			assertStopped(t, result, "preflight_failed", "0.2.0")
+			assert.Equal(t, ref, result["target_revision"])
+		}
+	}
 }
 
 func TestFrameworkLocalDiff_MissingUpstreamVersionStops(t *testing.T) {
