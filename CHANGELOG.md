@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- New Go projects generate portable configuration guides. `docs config` explains the search order without saving the author's local directory. `--help` still shows the resolved paths. Existing projects own the documentation generator, so a framework update leaves it unchanged.
+
 - New commands generated with `task generate:command` pass the layer check without a manual logging fix.
 
 - Framework updates accept configuration constants regenerated from committed application options. Manual changes still stop the update. Register application keys in `internal/config/commands/`.

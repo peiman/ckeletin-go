@@ -58,8 +58,6 @@ func TestSetAppInfo(t *testing.T) {
 		BinaryName: "test-app",
 		EnvPrefix:  "TEST_APP",
 	}
-	appInfo.ConfigPaths.DefaultPath = "/path/to/config"
-	appInfo.ConfigPaths.DefaultFullName = "config.yaml"
 
 	// EXECUTION PHASE
 	generator.SetAppInfo(appInfo)
@@ -67,7 +65,6 @@ func TestSetAppInfo(t *testing.T) {
 	// ASSERTION PHASE
 	assert.Equal(t, "test-app", generator.appInfo.BinaryName)
 	assert.Equal(t, "TEST_APP", generator.appInfo.EnvPrefix)
-	assert.Equal(t, "/path/to/config", generator.appInfo.ConfigPaths.DefaultPath)
 }
 
 func TestGenerate_UnsupportedFormat(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -66,8 +65,6 @@ func TestGenerateMarkdownDocs(t *testing.T) {
 		BinaryName: "testapp",
 		EnvPrefix:  "TESTAPP",
 	}
-	appInfo.ConfigPaths.DefaultPath = "/home/user/.testapp.yaml"
-	appInfo.ConfigPaths.DefaultFullName = ".testapp.yaml"
 
 	// Create generator
 	cfg := Config{Writer: &buf, OutputFormat: FormatMarkdown, OutputFile: "", Registry: config.Registry}
@@ -101,9 +98,12 @@ func TestGenerateMarkdownDocs(t *testing.T) {
 	assert.True(t, strings.Contains(output, "Environment variables (with prefix `TESTAPP_`)"),
 		"Missing environment variable prefix")
 
-	// Path should be sanitized to use ~ instead of /home/user
-	assert.True(t, strings.Contains(output, "Configuration file (~/.testapp.yaml)"),
-		"Missing sanitized config file path")
+	assert.Contains(t, output, "`--config PATH`")
+	assert.Contains(t, output, "`./config.yaml`")
+	assert.Contains(t, output, "`$XDG_CONFIG_HOME/testapp/config.yaml`")
+	assert.Contains(t, output, "`~/.config/testapp/config.yaml`")
+	assert.Contains(t, output, "`testapp --help`")
+	assert.Contains(t, output, "### YAML Configuration File (config.yaml)")
 
 	// Check table headers and basic structure
 	tableHeaders := "| Key | Type | Default | Environment Variable | Description |"
@@ -225,8 +225,6 @@ func TestGenerateMarkdownDocs_EmptyRegistry(t *testing.T) {
 		BinaryName: "testapp",
 		EnvPrefix:  "TESTAPP",
 	}
-	appInfo.ConfigPaths.DefaultPath = "/home/user/.testapp.yaml"
-	appInfo.ConfigPaths.DefaultFullName = ".testapp.yaml"
 
 	// Create buffer
 	var buf bytes.Buffer
@@ -271,64 +269,4 @@ func TestGenerateMarkdownDocs_EmptyRegistry(t *testing.T) {
 	// Check that the blocks are properly closed
 	assert.True(t, strings.Contains(output, "```yaml") && strings.Contains(output, "```bash"),
 		"Missing code blocks with empty registry")
-}
-
-// TestMarkdownGenerationNoUserPaths tests that generated docs don't contain user-specific paths
-// This test will initially FAIL - generated docs contain actual user paths like /Users/peiman/
-func TestMarkdownGenerationNoUserPaths(t *testing.T) {
-	// SETUP PHASE
-	var buf bytes.Buffer
-
-	// Simulate a user-specific path
-	appInfo := AppInfo{
-		BinaryName: "test-app",
-		EnvPrefix:  "TEST_APP",
-	}
-	appInfo.ConfigPaths.DefaultPath = "/Users/someuser/.test-app.yaml"
-	appInfo.ConfigPaths.DefaultFullName = ".test-app.yaml"
-
-	cfg := Config{
-		Writer:       &buf,
-		OutputFormat: FormatMarkdown,
-		Registry:     func() []config.ConfigOption { return []config.ConfigOption{} },
-	}
-
-	gen := NewGenerator(cfg)
-
-	// EXECUTION PHASE
-	err := gen.GenerateMarkdownDocs(&buf, appInfo)
-
-	// ASSERTION PHASE
-	require.NoError(t, err, "GenerateMarkdownDocs failed")
-
-	output := buf.String()
-
-	// Should NOT contain user-specific paths
-	assert.False(t, strings.Contains(output, "/Users/"),
-		"Generated markdown should not contain /Users/ paths")
-	assert.False(t, strings.Contains(output, "someuser"),
-		"Generated markdown should not contain usernames")
-
-	// SHOULD contain generic placeholder
-	assert.True(t, strings.Contains(output, "$HOME") || strings.Contains(output, "~"),
-		"Generated markdown should use $HOME or ~ for home directory")
-}
-
-func TestNewAppInfo(t *testing.T) {
-	info := NewAppInfo("testapp", "TESTAPP", "/home/user/.config/testapp")
-
-	assert.Equal(t, "testapp", info.BinaryName)
-	assert.Equal(t, "TESTAPP", info.EnvPrefix)
-	assert.Equal(t, filepath.Join("/home/user/.config/testapp", "config.yaml"),
-		info.ConfigPaths.DefaultPath)
-	assert.Equal(t, "config.yaml", info.ConfigPaths.DefaultFullName)
-}
-
-func TestNewAppInfo_NoDefaultDir(t *testing.T) {
-	info := NewAppInfo("testapp", "TESTAPP", "")
-
-	assert.Empty(t, info.ConfigPaths.DefaultPath,
-		"without a default config dir there is no default path")
-	assert.Equal(t, "config.yaml", info.ConfigPaths.DefaultFullName,
-		"the local project config name is always set")
 }

@@ -252,8 +252,13 @@ task build    # Build your binary
 
 Viper-based configuration with a centralized registry ([ADR-002](.ckeletin/docs/adr/002-centralized-configuration-registry.md)). Precedence (highest to lowest): command-line flags → environment variables → config file → defaults.
 
+Use `--config PATH` to select a file. Otherwise, the CLI checks the working
+directory first. In the default XDG mode it then looks under
+`$XDG_CONFIG_HOME/myapp/` or, if that variable is unset or empty,
+`~/.config/myapp/`. Run `myapp --help` to see the search paths on your machine.
+
 ```yaml
-# ~/.config/myapp/config.yaml
+# config.yaml
 app:
   log_level: "debug"
   ping:

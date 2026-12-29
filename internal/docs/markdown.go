@@ -5,35 +5,14 @@ package docs
 import (
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
 
 // AppInfo contains information about the application needed for documentation generation
 type AppInfo struct {
-	BinaryName  string
-	EnvPrefix   string
-	ConfigPaths struct {
-		DefaultPath     string
-		DefaultFullName string
-	}
-}
-
-// NewAppInfo assembles the AppInfo the docs generator embeds. defaultConfigDir
-// is the user config directory ("" when none applies); the default config path
-// is derived from it.
-func NewAppInfo(binaryName, envPrefix, defaultConfigDir string) AppInfo {
-	info := AppInfo{
-		BinaryName: binaryName,
-		EnvPrefix:  envPrefix,
-	}
-	if defaultConfigDir != "" {
-		info.ConfigPaths.DefaultPath = filepath.Join(defaultConfigDir, "config.yaml")
-	}
-	info.ConfigPaths.DefaultFullName = "config.yaml" // local project config
-	return info
+	BinaryName string
+	EnvPrefix  string
 }
 
 // GenerateMarkdownDocs generates Markdown documentation for all configuration options
@@ -49,9 +28,18 @@ func (g *Generator) GenerateMarkdownDocs(w io.Writer, appInfo AppInfo) error {
 	ew.printf("Configuration can be provided in multiple ways, in order of precedence:\n\n")
 	ew.printf("1. Command-line flags\n")
 	ew.printf("2. Environment variables (with prefix `%s_`)\n", appInfo.EnvPrefix)
-	ew.printf("3. Configuration file (%s)\n", sanitizeConfigPath(appInfo.ConfigPaths.DefaultPath))
+	ew.printf("3. Configuration file\n")
 	ew.printf("4. Project defaults\n")
 	ew.printf("5. Framework defaults\n\n")
+
+	// The guide travels with the project. Only live help should resolve user paths.
+	ew.printf("### Finding the configuration file\n\n")
+	ew.printf("Use `--config PATH` to select a file. Otherwise, %s checks the working directory first\n", appInfo.BinaryName)
+	ew.printf("(`./config.yaml`, for example), then the user configuration directory.\n\n")
+	ew.printf("In the default `xdg` mode, the YAML path is `$XDG_CONFIG_HOME/%s/config.yaml`.\n", appInfo.BinaryName)
+	ew.printf("If `XDG_CONFIG_HOME` is unset or empty, use `~/.config/%s/config.yaml`.\n", appInfo.BinaryName)
+	ew.printf("Use `--config-path-mode native` for the OS directory or `--config-path-mode both` to search XDG first.\n")
+	ew.printf("Run `%s --help` to see the default search paths on this machine.\n\n", appInfo.BinaryName)
 
 	// Configuration options
 	ew.printf("## Configuration Options\n\n")
@@ -81,7 +69,7 @@ func (g *Generator) GenerateMarkdownDocs(w io.Writer, appInfo AppInfo) error {
 
 	// Example configuration file
 	ew.printf("\n## Example Configuration\n\n")
-	ew.printf("### YAML Configuration File (%s)\n\n", appInfo.ConfigPaths.DefaultFullName)
+	ew.printf("### YAML Configuration File (config.yaml)\n\n")
 	ew.printf("```yaml\n")
 
 	// Group options by top-level key for a nicer YAML structure
@@ -116,27 +104,4 @@ func shellValue(value string) string {
 		return value
 	}
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
-}
-
-// sanitizeConfigPath replaces user-specific home directories with tilde notation
-// This ensures generated documentation doesn't contain user-specific paths like /Users/username
-func sanitizeConfigPath(path string) string {
-	// Get user's home directory
-	home := os.Getenv("HOME")
-	if home != "" && strings.HasPrefix(path, home) {
-		// Replace home directory with ~
-		return strings.Replace(path, home, "~", 1)
-	}
-
-	// Also handle /Users/ or /home/ patterns even if HOME isn't set
-	if strings.Contains(path, "/Users/") || strings.Contains(path, "/home/") {
-		// Extract just the filename if it starts with a home-like path
-		parts := strings.Split(path, "/")
-		if len(parts) > 0 {
-			filename := parts[len(parts)-1]
-			return "~/" + filename
-		}
-	}
-
-	return path
 }
