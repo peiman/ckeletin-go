@@ -11,7 +11,14 @@ vars:
 
   # Computed vars
   VERSION:
-    sh: git describe --tags --always --dirty 2>/dev/null || echo "unknown"
+    # Task computes VERSION even for read-only previews. describe --dirty
+    # refreshes the real index even when optional locks are disabled.
+    sh: |
+      version=$(git describe --tags --always 2>/dev/null) || { echo "unknown"; exit 0; }
+      if [ -n "$(git --no-optional-locks status --porcelain --untracked-files=no)" ]; then
+        version="$version-dirty"
+      fi
+      echo "$version"
   COMMIT:
     sh: git rev-parse HEAD 2>/dev/null || echo "unknown"
   DATE:
@@ -341,37 +348,42 @@ tasks:
           exit 1
         fi
 
-        # Set up remote if needed
-        if ! git remote get-url ckeletin-upstream >/dev/null 2>&1; then
-          git remote add ckeletin-upstream "https://github.com/peiman/ckeleti""n-go.git"
+        # Skip optional index refreshes and avoid registering a new remote.
+        export GIT_OPTIONAL_LOCKS=0
+        REMOTE=ckeletin-upstream
+        if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
+          REMOTE="https://github.com/peiman/ckeleti""n-go.git"
         fi
 
         # Read-only. A local difference is printed and the update would stop.
         # The incoming upstream diff below is still shown.
-        bash .ckeletin/scripts/framework-local-diff.sh --mode dry-run
+        BASE_FILE=$({{._UPDATE_MKTEMP}})
+        trap 'rm -f "$BASE_FILE"' EXIT
+        bash .ckeletin/scripts/framework-local-diff.sh --mode dry-run --result "$BASE_FILE"
+        BASE=$(cat "$BASE_FILE")
+        if [ -z "$BASE" ]; then
+          echo "Cannot compare upstream changes without a known installed revision."
+          exit 0
+        fi
 
         # Determine update target
         UPDATE_REF="{{.CLI_ARGS}}"
         if [ -z "$UPDATE_REF" ]; then
           UPDATE_REF="{{.version}}"
         fi
-        UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
-        git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
+        git fetch "$REMOTE" "${UPDATE_REF:-HEAD}"
         CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
         echo "Target revision: $CHECKOUT_REF"
 
-        # Show what would change
-        echo "📋 Preview of framework update ($UPDATE_TARGET):"
-        echo ""
-
-        DIFF_STAT=$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)
+        # Compare like names without executing anything from the candidate.
+        echo "Upstream changes ($BASE to $CHECKOUT_REF):"
+        DIFF_STAT=$(git diff --stat "$BASE" "$CHECKOUT_REF" -- .ckeletin/)
         if [ -z "$DIFF_STAT" ]; then
-          echo "✅ Framework is already up-to-date"
+          echo "No changes in the upstream framework."
         else
           echo "$DIFF_STAT"
-          echo ""
-          echo "Run 'task ckeletin:update' to apply these changes."
         fi
+        echo "Use task ckeletin:update:check-compatibility to preview prepared project changes."
 
   update:check-compatibility:
     desc: Check if framework update is compatible with your code (set version=vX.Y.Z to check a specific version)
@@ -388,9 +400,11 @@ tasks:
           exit 0
         fi
 
-        # Set up remote if needed
-        if ! git remote get-url ckeletin-upstream >/dev/null 2>&1; then
-          git remote add ckeletin-upstream "https://github.com/peiman/ckeleti""n-go.git"
+        # Skip optional index refreshes and avoid registering a new remote.
+        export GIT_OPTIONAL_LOCKS=0
+        REMOTE=ckeletin-upstream
+        if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
+          REMOTE="https://github.com/peiman/ckeleti""n-go.git"
         fi
 
         # Refuse before any backup or checkout when the tree has a local edit.
@@ -403,22 +417,16 @@ tasks:
           UPDATE_REF="{{.version}}"
         fi
         UPDATE_TARGET="${UPDATE_REF:-upstream default branch}"
-        git fetch ckeletin-upstream "${UPDATE_REF:-HEAD}"
+        git fetch "$REMOTE" "${UPDATE_REF:-HEAD}"
         CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
         echo "Target revision: $CHECKOUT_REF"
 
-        # Check if there are changes
-        DIFF_STAT=$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)
-        if [ -z "$DIFF_STAT" ]; then
-          echo "✅ Framework is already up-to-date — nothing to check"
-          exit 0
+        if [ -n "$(git status --porcelain -- go.mod go.sum .go-arch-lint.yml)" ]; then
+          echo "Local changes to go.mod, go.sum or .go-arch-lint.yml would be overwritten. Update stopped."
+          exit 1
         fi
-
         echo "Checking framework update ($UPDATE_TARGET)..."
-        bash .ckeletin/scripts/preview-gate.sh "$CHECKOUT_REF" "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$CONSUMER_GATE"
-        echo "Changes available:"
-        echo "$DIFF_STAT"
-        echo "Run 'task ckeletin:update' to apply"
+        bash .ckeletin/scripts/preview-gate.sh "$CHECKOUT_REF" "$UPSTREAM_MODULE" "$CURRENT_MODULE" "$CONSUMER_GATE" --report
 
   doctor:
     desc: Check development environment and tool installation
@@ -826,7 +834,7 @@ tasks:
   # test must fail the gate even when go test itself exits successfully.
   test:upgrade:
     run: when_changed
-    desc: Verify project vetoes and optional configuration during upgrades
+    desc: Verify update previews, project vetoes and optional configuration
     silent: true
     cmd: |
       {{._TEST_ENV_PRELUDE}}
@@ -835,7 +843,7 @@ tasks:
         exit 1
       }
       printf '%s\n' "$result"
-      for name in ConsumerGate OptionalProjectOptions; do
+      for name in ConsumerGate OptionalProjectOptions PreviewChanges; do
         printf '%s\n' "$result" | grep -q "^--- PASS: TestFrameworkLocalDiff_${name} (" || {
           echo "Missing or skipped updater test: $name" >&2
           exit 1
