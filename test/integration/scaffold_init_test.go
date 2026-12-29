@@ -420,6 +420,26 @@ func TestScaffoldInit(t *testing.T) {
 		assert.NoError(t, err,
 			"task check should pass after task init\nOutput:\n%s", string(output))
 	})
+
+	// Run last so the pristine scaffold checks above still exercise task init alone.
+	t.Run("generated command respects the project layers", func(t *testing.T) {
+		if useTaskFallback {
+			t.Skip("task command not available")
+		}
+		if runtime.GOOS == "windows" {
+			t.Skip("go-arch-lint reports false violations on Windows (fe3dback/go-arch-lint#79)")
+		}
+		generate := exec.Command("task", "generate:command", "name=greet")
+		generate.Dir = tmpDir
+		out, err := generate.CombinedOutput()
+		require.NoError(t, err, "generate command: %s", out)
+		require.FileExists(t, filepath.Join(tmpDir, "internal", "greet", "greet.go"))
+
+		check := exec.Command("task", "validate:layering")
+		check.Dir = tmpDir
+		out, err = check.CombinedOutput()
+		require.NoError(t, err, "the generated command should pass without manual repairs: %s", out)
+	})
 }
 
 // A ".git" prefix filter also strips the workflows used by release checks.

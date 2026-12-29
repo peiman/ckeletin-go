@@ -277,8 +277,8 @@ package {{.Name}}
 import (
 	"fmt"
 
+	"{{.ModulePath}}/.ckeletin/pkg/logger"
 	"{{.ModulePath}}/.ckeletin/pkg/progress"
-	"github.com/rs/zerolog/log"
 )
 
 // Config holds configuration for the {{.Name}} command.
@@ -307,7 +307,8 @@ func (e *Executor) Execute(rep progress.Reporter) (*Result, error) {
 	if rep == nil {
 		rep = progress.Nop{}
 	}
-	log.Debug().Str("component", "{{.Name}}").Msg("Starting {{.Name}} execution")
+	log := logger.Component("{{.Name}}")
+	log.Debug().Msg("Starting {{.Name}} execution")
 
 	if e.cfg.Message == "" {
 		return nil, fmt.Errorf("message is empty")

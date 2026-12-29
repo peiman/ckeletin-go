@@ -44,7 +44,7 @@ can miss failures in the framework scripts. If the tests finish but
 | Integration tests | `task test:integration` |
 | Vulnerability check | `task check:vuln` |
 | List commands and flags | `go run . --output json catalog` |
-| Scaffold a command | `task generate:command name=greet` |
+| Scaffold a command | `task generate:command name=greet` creates a working `--message` option, handler, executor and tests. [Customize the command](CONTRIBUTING.md#adding-a-new-command). |
 | Regenerate config constants | `task generate:config:key-constants` |
 | Generate config JSON Schema | `task generate:config:schema` |
 

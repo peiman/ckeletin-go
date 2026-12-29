@@ -21,6 +21,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- The command generator now uses `logger.Component` in business logic. Existing commands are unchanged.
+
 - Framework updates accept configuration constants regenerated from committed application options. Manual changes still stop the update. Register application keys in `internal/config/commands/`.
 
 - Update previews exclude routine project renames. The dry run compares upstream revisions. The compatibility check shows prepared changes, including migrated support files, and skips the update recommendation when nothing would change. The regression test distinguishes Git line-ending warnings from reported changes.

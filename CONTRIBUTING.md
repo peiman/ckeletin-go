@@ -157,7 +157,7 @@ Pre-commit hooks will also run automatically via Lefthook.
 Follow the **ultra-thin command pattern** ([ADR-001](.ckeletin/docs/adr/001-ultra-thin-command-pattern.md)):
 
 > **TDD is mandatory in this project.** Write failing tests *before* the
-> implementation (Step 4 before Step 5), and commit tests together with the
+> implementation, and commit tests together with the
 > implementation as one atomic commit. See [AGENTS.md](AGENTS.md) → Testing.
 
 ### Step 1: Scaffold the Command
@@ -166,7 +166,7 @@ Follow the **ultra-thin command pattern** ([ADR-001](.ckeletin/docs/adr/001-ultr
 task generate:command name=mycommand
 ```
 
-This creates a command that already works. It maps `app.mycommand.message` through `config.KeyAppMycommandMessage`, prints that message, and returns an error when the message is empty. `--output json` carries the message in the envelope because the executor calls `ui.RenderSuccess`.
+This creates a command that already works. It maps `app.mycommand.message` through `config.KeyAppMycommandMessage`, prints that message, and returns an error when the message is empty. `--output json` carries the message in the envelope because the command passes the executor’s result to `ui.RenderSuccess`.
 
 - `cmd/mycommand.go` - Ultra-thin CLI wrapper
 - `internal/mycommand/mycommand.go` - Executor (Config, NewExecutor, Execute)
@@ -175,198 +175,15 @@ This creates a command that already works. It maps `app.mycommand.message` throu
 
 The task regenerates `.ckeletin/pkg/config/keys_generated.go` and formats the tree. The generator adds `internal/mycommand` to `.go-arch-lint.yml`. `ping` remains the demo for color and the optional UI.
 
-### Step 2: Define Configuration Options
+### Step 2: Customize the command
 
-Edit `internal/config/commands/mycommand_config.go`:
+1. Run `go run . mycommand --message hello` and `go run . --output json mycommand --message hello` to see the generated behavior. Add a failing case for the change you want to `internal/mycommand/mycommand_test.go`. Use `go test ./internal/mycommand` to confirm the failure.
+2. Declare any new options in `internal/config/commands/mycommand_config.go`. Run `task generate:config:key-constants` after adding or renaming keys. Commit the generated constants with the provider. See [the application setting example](AGENTS.md#add-an-application-setting).
+3. In `cmd/mycommand.go`, use `getConfigValueWithFlags` and the generated constants to populate `mycommand.Config`. Keep flag parsing and rendering in this layer.
+4. Implement the behavior in `internal/mycommand/mycommand.go`. The executor takes a progress reporter and returns a result or an error. For diagnostic logging, keep the generated `logger.Component("mycommand")` call. Direct imports of external logging packages violate [ADR-009](.ckeletin/docs/adr/009-layered-architecture-pattern.md).
+5. Check the command in both output modes and verify its flags in `go run . --output json catalog`.
 
-> **Where config metadata lives:** project-owned commands (like yours) keep
-> their config in `internal/config/commands/`. Framework-owned commands
-> (e.g. `docs`) live in `.ckeletin/pkg/config/commands/` and are updated via
-> framework sync — don't add yours there.
-
-```go
-package commands
-
-import "github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
-
-// MycommandMetadata defines the command metadata
-var MycommandMetadata = config.CommandMetadata{
-	Use:   "mycommand",
-	Short: "Brief description of your command",
-	Long:  "Detailed description of what your command does",
-	ConfigPrefix: "app.mycommand",
-	FlagOverrides: map[string]string{
-		"app.mycommand.option1": "opt1",
-		"app.mycommand.option2": "opt2",
-	},
-}
-
-func init() {
-	config.RegisterOptionsProvider(MycommandOptions)
-}
-
-// MycommandOptions returns configuration options for mycommand
-func MycommandOptions() []config.ConfigOption {
-	return []config.ConfigOption{
-		{
-			Key:          "app.mycommand.option1",
-			DefaultValue: "default_value",
-			Description:  "Description of option1",
-			Type:         "string",
-			Example:      "example_value",
-		},
-		// Add more options as needed
-	}
-}
-```
-
-### Step 3: Generate Type-Safe Constants
-
-`task generate:command` already runs this once. Run it again after you add or rename an option:
-
-```bash
-task generate:config:key-constants
-```
-
-This updates `.ckeletin/pkg/config/keys_generated.go` with new constants like:
-- `KeyAppMycommandOption1`
-- `KeyAppMycommandOption2`
-
-### Step 4: Write Failing Tests FIRST (TDD)
-
-Before writing any implementation, describe the behavior you want in
-`internal/mycommand/mycommand_test.go`. The tests must fail at this point —
-that failure is what proves they test something real.
-
-```go
-package mycommand
-
-import (
-	"bytes"
-	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-)
-
-func TestExecutor_Execute(t *testing.T) {
-	tests := []struct {
-		name       string
-		cfg        Config
-		wantOutput string
-		wantErr    bool
-	}{
-		{
-			name: "Successful execution",
-			cfg: Config{
-				Option1: "value1",
-				Option2: "value2",
-			},
-			wantErr: false,
-		},
-		// Add more test cases
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			outBuf := &bytes.Buffer{}
-			executor := NewExecutor(tt.cfg, outBuf)
-
-			err := executor.Execute()
-
-			if tt.wantErr {
-				require.Error(t, err)
-				return
-			}
-			require.NoError(t, err)
-			if tt.wantOutput != "" {
-				assert.Contains(t, outBuf.String(), tt.wantOutput)
-			}
-		})
-	}
-}
-```
-
-Run `task test` (or `go test -v -run TestExecutor_Execute ./internal/mycommand/...`)
-and watch the tests fail before moving on.
-
-### Step 5: Implement Business Logic
-
-Now write the implementation in `internal/mycommand/mycommand.go` until the
-tests from Step 4 pass:
-
-```go
-package mycommand
-
-import (
-	"io"
-	"github.com/rs/zerolog/log"
-)
-
-// Config holds configuration for the mycommand command
-type Config struct {
-	Option1 string
-	Option2 string
-}
-
-// Executor handles the execution of the mycommand command
-type Executor struct {
-	cfg    Config
-	writer io.Writer
-}
-
-// NewExecutor creates a new mycommand executor
-func NewExecutor(cfg Config, writer io.Writer) *Executor {
-	return &Executor{
-		cfg:    cfg,
-		writer: writer,
-	}
-}
-
-// Execute runs the mycommand logic
-func (e *Executor) Execute() error {
-	log.Debug().
-		Str("option1", e.cfg.Option1).
-		Str("option2", e.cfg.Option2).
-		Msg("Starting mycommand execution")
-
-	// Your business logic here
-
-	log.Info().Msg("Mycommand completed successfully")
-	return nil
-}
-```
-
-### Step 6: Wire the Command
-
-Edit `cmd/mycommand.go` to wire everything together (keep the run function ≤30 lines — enforced by `task validate:commands`):
-
-```go
-package cmd
-
-import (
-	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
-	"github.com/peiman/ckeletin-go/internal/config/commands"
-	"github.com/peiman/ckeletin-go/internal/mycommand"
-	"github.com/spf13/cobra"
-)
-
-var mycommandCmd = MustNewCommand(commands.MycommandMetadata, runMycommand)
-
-func init() {
-	MustAddToRoot(mycommandCmd)
-}
-
-func runMycommand(cmd *cobra.Command, args []string) error {
-	cfg := mycommand.Config{
-		Option1: getConfigValueWithFlags[string](cmd, "opt1", config.KeyAppMycommandOption1),
-		Option2: getConfigValueWithFlags[string](cmd, "opt2", config.KeyAppMycommandOption2),
-	}
-	return mycommand.NewExecutor(cfg, cmd.OutOrStdout()).Execute()
-}
-```
-
-### Step 7: Validate and Test
+### Step 3: Validate and Test
 
 ```bash
 # Validate ultra-thin pattern
@@ -379,7 +196,7 @@ task test
 task check
 ```
 
-### Step 8: Update Documentation
+### Step 4: Update Documentation
 
 - Add command usage to `README.md`
 - Add entry to `CHANGELOG.md` under `[Unreleased]`
@@ -549,10 +366,10 @@ Common issues to avoid:
 
 ### Logging
 
-Use **structured logging with Zerolog**:
+Use the framework logger for structured diagnostics. Import `.ckeletin/pkg/logger` under your module path.
 
 ```go
-import "github.com/rs/zerolog/log"
+log := logger.Component("login")
 
 // Good: Structured logging
 log.Info().
