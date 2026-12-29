@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,7 +43,8 @@ func TestFrameworkLocalDiff_PreviewChanges(t *testing.T) {
 	// A derived name alone must never trigger an update recommendation.
 	for _, action := range []string{"dry-run", "check-compatibility"} {
 		out := preview(action)
-		assert.NotContains(t, out, "sample.go")
+		assert.NotContains(t, out, "Prepared changes:")
+		assert.NotContains(t, out, "files changed")
 		assert.NotContains(t, out, "to apply")
 		assert.Contains(t, out, "No changes")
 	}
@@ -60,12 +62,14 @@ func TestFrameworkLocalDiff_PreviewChanges(t *testing.T) {
 	assert.NotContains(t, dry, "sample.go")
 	assert.NotContains(t, dry, "ran migration")
 	out := preview("check-compatibility")
-	assert.Contains(t, out, "Prepared changes")
-	assert.Contains(t, out, "5 files changed")
-	assert.Contains(t, out, ".go-arch-lint.yml")
-	assert.Contains(t, out, "added.txt")
-	assert.Contains(t, out, "note.md")
-	assert.NotContains(t, out, "sample.go")
+	// Git can mention unchanged files in CRLF warnings before the report.
+	_, report, found := strings.Cut(out, "Prepared changes:")
+	require.True(t, found, "%s", out)
+	assert.Contains(t, report, "5 files changed")
+	assert.Contains(t, report, ".go-arch-lint.yml")
+	assert.Contains(t, report, "added.txt")
+	assert.Contains(t, report, "note.md")
+	assert.NotContains(t, report, "sample.go")
 	data, err := os.ReadFile(filepath.Join(dir, ".go-arch-lint.yml"))
 	require.NoError(t, err)
 	assert.NotContains(t, string(data), "prepared")

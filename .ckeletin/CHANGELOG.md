@@ -21,7 +21,7 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
-- Update previews exclude routine project renames. The dry run compares upstream revisions. The compatibility check shows prepared changes, including migrated support files, and skips the update recommendation when nothing would change.
+- Update previews exclude routine project renames. The dry run compares upstream revisions. The compatibility check shows prepared changes, including migrated support files, and skips the update recommendation when nothing would change. The regression test distinguishes Git line-ending warnings from reported changes.
 
 - Scaffold Markdown and YAML examples use the application's environment prefix. Initialization and updates now match the CLI for names starting with a digit. Updates leave application-owned guides and examples untouched.
 
