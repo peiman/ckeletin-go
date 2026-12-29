@@ -2,7 +2,7 @@
 
 ckeletin-go is a Go CLI scaffold. `.ckeletin/` is the updatable framework (config, logging, validators, ADRs 000-099). Application code lives in `cmd/`, `internal/`, and `pkg/`. `task ckeletin:update` replaces the framework and does not touch application code.
 
-Every architectural rule is machine-checkable. `task check` is the gate before every commit.
+`task check` is the gate before every commit.
 
 ## Commands
 
@@ -43,6 +43,8 @@ can miss failures in the framework scripts. If the tests finish but
 | Benchmarks | `task bench` |
 | Integration tests | `task test:integration` |
 | Vulnerability check | `task check:vuln` |
+| List commands and flags | `go run . --output json catalog` |
+| Scaffold a command | `task generate:command name=greet` |
 | Regenerate config constants | `task generate:config:key-constants` |
 | Generate config JSON Schema | `task generate:config:schema` |
 
@@ -73,7 +75,7 @@ Loops, conditionals, and string manipulation belong in `internal/`. `cmd/` reads
 
 - TDD. Write the failing test first. Test and implementation land in one commit.
 - `task check` passes before every commit.
-- Never hardcode config keys. Define them in `.ckeletin/pkg/config/registry.go`, run `task generate:config:key-constants`, and read `config.Key*`.
+- Read configuration through generated constants. Register application settings in `internal/config/commands/`.
 - Coverage does not go down. Overall minimum 85%. Use `testify/assert` or `testify/require`. The project threshold is in `.ckeletin/scripts/check-coverage-project.sh`.
 - After adding a dependency, run `task check:license:source`. Allowed and denied licenses are in [docs/licenses.md](docs/licenses.md) ([ADR-011](.ckeletin/docs/adr/011-license-compliance.md)).
 - Conventional Commits (`feat`, `fix`, `docs`, `test`, `refactor`, `style`, `perf`, `build`, `ci`, `chore`). Branch prefixes match: `feat/`, `fix/`, `refactor/`, `docs/`.
@@ -81,6 +83,19 @@ Loops, conditionals, and string manipulation belong in `internal/`. `cmd/` reads
 - Do not pass `--no-verify` unless the user has approved it after seeing why the hook itself is broken.
 
 Conflict order: security, then license, then correctness, then coverage, then style.
+
+## Add an application setting
+
+1. Add a `config.ConfigOption` to the command's provider. For example, in `internal/config/commands/ping_config.go`, add this entry to `PingOptions()`. Its `init()` already calls `config.RegisterOptionsProvider(PingOptions)`.
+
+   ```go
+   {Key: "app.ping.region", DefaultValue: "north", Type: "string", Description: "Service region", Example: "west"},
+   ```
+
+2. Run `task generate:config:key-constants`. Commit the generated `.ckeletin/pkg/config/keys_generated.go` with the provider and tests. Never hand-edit it or the framework registry.
+3. In `cmd/ping.go`, read `getConfigValueWithFlags[string](cmd, "region", config.KeyAppPingRegion)` and pass the value to the application. Test the default and `go run . ping --region west`. Run `task check` before committing.
+
+To change only an existing default, use `internal/projectdefaults/ckeletin-project.toml`. See [framework updates](docs/framework-updates.md#project-defaults) if an older updater stops on generated keys.
 
 ## Logging
 

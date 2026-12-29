@@ -370,9 +370,9 @@ ckeletin-go uses a **centralized configuration registry** as the single source o
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
-│ 1. Developer defines config option in the registry             │
-│    (.ckeletin/pkg/config/registry.go or a command options      │
-│    provider in internal/config/commands/)                      │
+│ 1. Developer defines an application option in its provider     │
+│    in internal/config/commands/. The provider registers with   │
+│    the framework registry at startup.                          │
 │                                                                │
 │    {                                                           │
 │        Key:          "app.ping.timeout",                       │
@@ -430,7 +430,7 @@ ckeletin-go uses a **centralized configuration registry** as the single source o
 
 The `task validate:constants` script ensures:
 
-- ✅ All constants in `keys_generated.go` exist in `registry.go`
+- ✅ All constants in `keys_generated.go` match the registered options
 - ✅ All registry keys have corresponding constants
 - ✅ No manual string literals for config keys in code
 

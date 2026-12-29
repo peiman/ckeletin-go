@@ -249,6 +249,22 @@ fi
 strip_cr "$upstream_tree/.ckeletin"
 strip_cr "$local_tree/.ckeletin"
 
+# Constants are the one framework file generated from application options.
+# Only substitute a byte-for-byte reproduction from the installed commit.
+# Never use the incoming generator or a provider from the dirty working tree.
+keys=.ckeletin/pkg/config/keys_generated.go
+generator=.ckeletin/scripts/generate-config-constants.go
+if [ -f "$local_tree/$keys" ] && [ -f "$upstream_tree/$keys" ] &&
+	[ -f "$local_tree/$generator" ] && ! cmp -s "$local_tree/$keys" "$upstream_tree/$keys"; then
+	mkdir "$snap/project"
+	if extract_archive "$snap/project" "committed project" git archive HEAD &&
+		(cd "$snap/project" && GOWORK=off CKELETIN_CONSTANTS_OUT=../generated.go go run "$generator" >/dev/null &&
+			gofmt ../generated.go >../formatted.go) &&
+		cmp -s "$local_tree/$keys" "$snap/formatted.go"; then
+		cp "$snap/formatted.go" "$upstream_tree/$keys"
+	fi
+fi
+
 set +e
 diff -rq "$upstream_tree/.ckeletin" "$local_tree/.ckeletin" >/dev/null
 diff_status=$?
