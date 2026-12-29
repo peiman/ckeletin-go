@@ -42,7 +42,11 @@ This section documents how the ADR is enforced, which tools run, and what gaps r
 The table below tracks the numbered framework decisions in this directory.
 In the ckeletin-go reference repository, run
 `go test -count=1 -run '^TestEnforcementAudit' ./test/conformance` to
-compare the rows with the files. Generated projects omit this test.
+compare the rows with the files. A Full rating requires a blank gap cell
+or an em dash. The test also rejects Full when a decision lists gaps
+using the `**Honor-system gaps**:` label and dash bullets, as in
+[ADR-001](001-ultra-thin-command-pattern.md#enforcement).
+Generated projects omit this test.
 Review each mechanism and gap when changing a decision.
 A matching row cannot establish that the tool enforces the rule.
 
@@ -51,7 +55,7 @@ A matching row cannot establish that the tool enforces the rule.
 | ADR | Title | Enforcement | Status | Gap |
 |-----|-------|------------|--------|-----|
 | 000 | Task naming | `validate:task-naming` | Full | — |
-| 001 | Ultra-thin commands | `validate:commands` + semgrep `no-os-exit` | Full | — |
+| 001 | Ultra-thin commands | `validate:commands` + semgrep `no-os-exit` | Partial | Business logic detection is heuristic. Review the size and structure of exempt files. |
 | 002 | Config registry | `validate:defaults` + `validate:config-consumption` | Full | — |
 | 003 | DI over mocking | Layering (go-arch-lint) + type system + coverage + semgrep `no-mock-frameworks` (advisory) | Full | — |
 | 004 | Security validation | `validate:security` + gosec + semgrep | Full | — |
