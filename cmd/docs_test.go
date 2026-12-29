@@ -4,10 +4,13 @@ package cmd
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/logger"
 	"github.com/peiman/ckeletin-go/internal/docs"
+	"github.com/peiman/ckeletin-go/internal/projectdefaults"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
@@ -63,7 +66,7 @@ func TestRunDocsConfig(t *testing.T) {
 			viper.SetDefault("app.docs.output_format", tt.format)
 			viper.SetDefault("app.docs.output_file", tt.outputFile)
 
-			// Save original binaryName, EnvPrefix and ConfigPaths
+			// Restore the application name after this case.
 			origBinaryName := binaryName
 			defer func() { binaryName = origBinaryName }()
 			binaryName = "testapp"
@@ -164,4 +167,52 @@ func TestDocsCommands(t *testing.T) {
 	outputFlag := foundConfigCmd.Flags().Lookup("output")
 	require.NotNil(t, outputFlag, "output flag should be registered in config command")
 	assert.Equal(t, "", outputFlag.DefValue, "output flag default value should be empty")
+}
+
+func TestConfigGuideIsPortable(t *testing.T) {
+	original := binaryName
+	binaryName = "demo-app"
+	t.Cleanup(func() { binaryName = original })
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.SetDefault("app.docs.output_format", docs.FormatMarkdown)
+	viper.SetDefault("app.docs.output_file", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+
+	generate := func(dir, mode string) string {
+		t.Helper()
+		t.Setenv("XDG_CONFIG_HOME", dir)
+		t.Setenv(EnvPrefix()+"_CONFIG_PATH_MODE", mode)
+		var out bytes.Buffer
+		command := &cobra.Command{}
+		command.SetOut(&out)
+		require.NoError(t, runDocsConfig(command, nil))
+		return out.String()
+	}
+
+	guide := generate("", "xdg")
+	custom := t.TempDir()
+	assert.Equal(t, guide, generate(custom, "xdg"))
+	assert.Equal(t, guide, generate(custom, "native"))
+	assert.Contains(t, guide, "$XDG_CONFIG_HOME/demo-app/config.yaml")
+	assert.Contains(t, guide, "~/.config/demo-app/config.yaml")
+}
+
+func TestInvalidProjectDefaultsPreserveConfigGuide(t *testing.T) {
+	original := projectdefaults.TOML
+	t.Cleanup(func() { projectdefaults.TOML = original })
+	projectdefaults.TOML = []byte("[defaults]\n\"nope\" = \"x\"\n")
+
+	target := filepath.Join(t.TempDir(), "configuration.md")
+	require.NoError(t, os.WriteFile(target, []byte("previous guide"), 0600))
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.SetDefault("app.docs.output_format", docs.FormatMarkdown)
+	viper.SetDefault("app.docs.output_file", target)
+
+	require.ErrorContains(t, runDocsConfig(&cobra.Command{}, nil), "unknown option")
+	content, err := os.ReadFile(target)
+	require.NoError(t, err)
+	assert.Equal(t, "previous guide", string(content))
 }

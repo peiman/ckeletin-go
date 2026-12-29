@@ -49,7 +49,7 @@ func runDocsConfig(cmd *cobra.Command, args []string) error {
 	}
 
 	generator := docs.NewGenerator(cfg)
-	generator.SetAppInfo(docs.NewAppInfo(binaryName, EnvPrefix(), defaultUserConfigDir(ConfigPaths())))
+	generator.SetAppInfo(docs.AppInfo{BinaryName: binaryName, EnvPrefix: EnvPrefix()})
 
 	// JSON mode (CKSPEC-OUT-002): wrap the docs in the standard envelope.
 	if output.IsJSONMode() {

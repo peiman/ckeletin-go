@@ -8,9 +8,19 @@ Configuration can be provided in multiple ways, in order of precedence:
 
 1. Command-line flags
 2. Environment variables (with prefix `CKELETIN_GO_`)
-3. Configuration file (~/.config/ckeletin-go/config.yaml)
+3. Configuration file
 4. Project defaults
 5. Framework defaults
+
+### Finding the configuration file
+
+Use `--config PATH` to select a file. Otherwise, ckeletin-go checks the working directory first
+(`./config.yaml`, for example), then the user configuration directory.
+
+In the default `xdg` mode, the YAML path is `$XDG_CONFIG_HOME/ckeletin-go/config.yaml`.
+If `XDG_CONFIG_HOME` is unset or empty, use `~/.config/ckeletin-go/config.yaml`.
+Use `--config-path-mode native` for the OS directory or `--config-path-mode both` to search XDG first.
+Run `ckeletin-go --help` to see the default search paths on this machine.
 
 ## Configuration Options
 

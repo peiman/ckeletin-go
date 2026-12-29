@@ -58,8 +58,6 @@ func TestSetAppInfo(t *testing.T) {
 		BinaryName: "test-app",
 		EnvPrefix:  "TEST_APP",
 	}
-	appInfo.ConfigPaths.DefaultPath = "/path/to/config"
-	appInfo.ConfigPaths.DefaultFullName = "config.yaml"
 
 	// EXECUTION PHASE
 	generator.SetAppInfo(appInfo)
@@ -67,7 +65,6 @@ func TestSetAppInfo(t *testing.T) {
 	// ASSERTION PHASE
 	assert.Equal(t, "test-app", generator.appInfo.BinaryName)
 	assert.Equal(t, "TEST_APP", generator.appInfo.EnvPrefix)
-	assert.Equal(t, "/path/to/config", generator.appInfo.ConfigPaths.DefaultPath)
 }
 
 func TestGenerate_UnsupportedFormat(t *testing.T) {
@@ -337,12 +334,16 @@ func TestGenerateYAML_PublishesProjectDefault(t *testing.T) {
 	assert.Equal(t, "error", got)
 }
 
-func TestGenerateMarkdown_RejectsUnknownProjectDefault(t *testing.T) {
+func TestConfigDocsRejectUnknownProjectDefault(t *testing.T) {
 	orig := projectDefaultsTOML
 	t.Cleanup(func() { projectDefaultsTOML = orig })
 	projectDefaultsTOML = []byte("[defaults]\n\"nope\" = \"x\"\n")
 
-	err := GenerateMarkdown(&bytes.Buffer{}, AppInfo{BinaryName: "testapp", EnvPrefix: "TESTAPP"})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "unknown option")
+	var out bytes.Buffer
+	err := GenerateMarkdown(&out, AppInfo{BinaryName: "testapp", EnvPrefix: "TESTAPP"})
+	require.ErrorContains(t, err, "unknown option")
+	assert.Empty(t, out.String())
+
+	require.ErrorContains(t, GenerateYAML(&out), "unknown option")
+	assert.Empty(t, out.String())
 }
