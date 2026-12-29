@@ -55,16 +55,14 @@ We implement a **centralized configuration registry** where:
 ### Architecture
 
 ```
-internal/config/
-├── registry.go              # Central registry
-├── command_options.go       # ConfigOption type definition
-├── core_options.go          # App-wide options (logging, etc.)
-├── keys_generated.go        # Auto-generated const keys
-├── commands/
-│   ├── ping_config.go      # Ping command config (self-registers)
-│   └── docs_config.go      # Docs command config (self-registers)
-└── validator/
-    └── validator.go        # Registry-based validation
+internal/config/commands/ping_config.go  # Application options
+.ckeletin/pkg/config/
+├── registry.go                          # Framework registry
+├── command_options.go                   # ConfigOption
+├── core_options.go                      # Framework defaults
+├── keys_generated.go                    # Generated from both sets of options
+├── commands/                            # Framework command providers
+└── validator/                           # Registry validation
 ```
 
 ### Usage
@@ -114,7 +112,7 @@ message := getConfigValueWithFlags[string](cmd, "message", config.KeyAppPingOutp
 ### Mitigations
 
 - **Validation Script**: `scripts/check-defaults.sh` prevents unauthorized SetDefault calls
-- **Auto-Generation**: `scripts/generate-config-constants.go` generates type-safe keys
+- **Auto-Generation**: `.ckeletin/scripts/generate-config-constants.go` generates type-safe keys
 - **Documentation**: Clear examples and conventions guide
 - **Pre-commit Hooks**: Automatic validation before commit
 
@@ -155,10 +153,10 @@ func Registry() []ConfigOption {
 ### Key Generation
 
 ```bash
-go run scripts/generate-config-constants.go
+task generate:config:key-constants
 ```
 
-Generates `internal/config/keys_generated.go`:
+Generates `.ckeletin/pkg/config/keys_generated.go`:
 ```go
 const (
     KeyAppLogLevel            = "app.log_level"
@@ -261,11 +259,11 @@ Additionally, ADR-001's `task validate:commands` indirectly enforces this patter
 
 ## References
 
-- `internal/config/registry.go` - Registry implementation
+- `.ckeletin/pkg/config/registry.go` - Registry implementation
 - `internal/config/commands/` - Self-registering config providers
 - `cmd/helpers.go` - `getConfigValueWithFlags[T]()` helper function
 - `cmd/ping.go` - Reference implementation showing config consumption pattern
 - `internal/ping/ping.go` - Config struct example in business logic
 - `scripts/check-defaults.sh` - Validation script
-- `scripts/generate-config-constants.go` - Key generation
+- `.ckeletin/scripts/generate-config-constants.go` - Key generation
 - `docs/configuration.md` - Auto-generated documentation

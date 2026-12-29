@@ -843,7 +843,7 @@ tasks:
         exit 1
       }
       printf '%s\n' "$result"
-      for name in ConsumerGate OptionalProjectOptions PreviewChanges; do
+      for name in ConsumerGate OptionalProjectOptions PreviewChanges GeneratedConstants; do
         printf '%s\n' "$result" | grep -q "^--- PASS: TestFrameworkLocalDiff_${name} (" || {
           echo "Missing or skipped updater test: $name" >&2
           exit 1

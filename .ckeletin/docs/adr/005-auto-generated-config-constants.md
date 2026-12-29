@@ -22,10 +22,10 @@ value := viper.Get("app.ping.output_messge") // Wrong!
 Auto-generate compile-time constants from the configuration registry:
 
 ```bash
-go run scripts/generate-config-constants.go
+task generate:config:key-constants
 ```
 
-Generates `internal/config/keys_generated.go`:
+Generates `.ckeletin/pkg/config/keys_generated.go`:
 ```go
 const (
     KeyAppLogLevel            = "app.log_level"
@@ -63,16 +63,16 @@ message := getConfigValueWithFlags[string](cmd, "message", config.KeyAppPingOutp
 
 ## Workflow
 
-1. Add new config option to registry
-2. Run `task generate:config:key-constants` (or `go run scripts/generate-config-constants.go`)
+1. Add the option to its provider in `internal/config/commands/`
+2. Run `task generate:config:key-constants`
 3. Use generated constant in code
 4. Pre-commit hook validates consistency automatically
 
 The `task validate:constants` command can be run manually to verify constants are current.
 
 ## References
-- `scripts/generate-config-constants.go` - Generator
-- `scripts/check-constants.sh` - Pre-commit validation script
-- `internal/config/keys_generated.go` - Generated constants
+- `.ckeletin/scripts/generate-config-constants.go` - Generator
+- `.ckeletin/scripts/check-constants.sh` - Pre-commit validation script
+- `.ckeletin/pkg/config/keys_generated.go` - Generated constants
 - `.lefthook.yml` - Pre-commit validation
 - `Taskfile.yml` - `task validate:constants` command

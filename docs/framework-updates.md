@@ -112,6 +112,21 @@ CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"local_difference","from":"0
 
 ## Project defaults
 
+Register new application keys in `internal/config/commands/`. Follow the
+[ping example](../AGENTS.md#add-an-application-setting). Commit the provider
+and regenerated constants together. When the constants differ from upstream,
+the guard runs the installed generator in a temporary copy of the committed
+project. Only matching output is accepted. Uncommitted framework edits and
+other local differences still stop the update.
+
+Older installed updaters can report `local_difference` for generated keys.
+Run `task validate:constants` and inspect the local difference in
+`task ckeletin:update:dry-run`. If validation fails or any other framework
+file differs, preserve and review those edits first. Only after confirming
+the sole difference is reproducible generated output, try the reviewed
+`discard_local=1` option in a disposable copy. Verify the
+application's default and override before applying the same update.
+
 A default you choose for a framework option belongs in `internal/projectdefaults/ckeletin-project.toml`, not in `.ckeletin/`. The key is a registry key such as `"app.log_level"`. An unknown key fails at startup. The update does not replace that file. A config file, environment variable, or flag still wins over the project default, and the project default wins over the framework default.
 
 ## The Safe Update Workflow
