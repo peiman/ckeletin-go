@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Update previews exclude routine project renames. The dry run compares upstream revisions. The compatibility check shows prepared changes, including migrated support files, and skips the update recommendation when nothing would change.
+
 - `task init` now writes the application’s environment prefix in the configuration guide and examples. Generated Bash exports preserve spaces and punctuation. Existing projects own their documentation and renderer. After adopting the renderer change, rerun `task generate:docs:config` and review the prefixes in `docs/examples/`.
 
 - The SBOM check distinguishes findings at the configured severity threshold from Grype errors. Both still fail the check. An empty report directory now triggers generation. Run `task check:sbom:vulns` for the full details.

@@ -66,7 +66,7 @@ to force this migration.
 | `task check` | Ordinary gate. Also prints a notice when upstream `.ckeletin/VERSION` is a newer semver | No |
 | `task ckeletin:check-update` | The same comparison, on demand | No |
 | `task ckeletin:check-update format=json` | `current`, `latest`, `update_available` | No |
-| `task ckeletin:update:dry-run` | Preview what would change | No (read-only) |
+| `task ckeletin:update:dry-run` | Compare upstream framework revisions | No |
 | `task ckeletin:update:check-compatibility` | Prepare, build and test an isolated copy | No |
 | `task ckeletin:update` | Apply the update (upstream default branch) | Yes (creates a commit) |
 | `task ckeletin:update version=v0.12.0` | Apply the framework pinned by that git tag | Yes (creates a commit) |
@@ -94,7 +94,7 @@ When upgrading to the [separate JSON renderer](../.ckeletin/docs/adr/015-renderi
 
 The migration preserves the current permissions of `.go-arch-lint.yml`. If an earlier migration changed them, restore the intended permissions from your own records.
 
-Uncommitted changes always stop the update. A committed local difference stops the update and the compatibility check. The command prints the difference and does not replace `.ckeletin/`. The dry run prints the difference, says the update would stop, and still changes nothing. It also shows the incoming upstream diff.
+Uncommitted changes always stop the update. A committed local difference stops the update and the compatibility check. The command prints the difference and does not replace `.ckeletin/`. The dry run prints the difference, says the update would stop, and still changes nothing. It shows incoming changes when the installed baseline is known.
 
 ```bash
 task ckeletin:update discard_local=1
@@ -124,7 +124,10 @@ Always follow this sequence:
 task ckeletin:update:dry-run
 ```
 
-Shows a `git diff --stat` of what would change in `.ckeletin/` without modifying any files. If the output says "Framework is already up-to-date", there's nothing to do.
+Compare the upstream baseline for the installed version with the target.
+This excludes routine project renames and runs no code from the candidate.
+If the baseline is unknown, the task reports that it cannot compare them.
+Both previews fetch Git objects and leave the project files and index alone.
 
 ### Step 2: Check Compatibility
 
@@ -133,6 +136,12 @@ task ckeletin:update:check-compatibility
 ```
 
 The task combines the current working files and the selected framework in a temporary directory. It rewrites imports and names, tidies modules, regenerates configuration constants when present, runs migrations, builds the application and tests the framework packages and scripts. These explicit tests matter because `go build ./...` skips hidden directories and an application may import only part of the framework.
+
+After the checks pass, the task shows the prepared changes to `.ckeletin/`,
+`go.mod`, `go.sum` and `.go-arch-lint.yml`, including migration effects.
+Files written by tests or your preview task are excluded. The checks still
+run when preparation leaves nothing to install. Commit or set aside local
+changes to these paths before running the compatibility check.
 
 A direct update runs these checks too, before replacing any file. Both commands use the updater already installed in your project. Older installations gain this protection only after upgrading.
 
@@ -143,10 +152,10 @@ includes:
   ckeletin:
     taskfile: .ckeletin/Taskfile.yml
     vars:
-      PREVIEW_TASK: check-contract
+      PREVIEW_TASK: check:contract
 
 tasks:
-  check-contract:
+  check:contract:
     cmds:
       - go test -count=1 ./internal/contract/...
 ```
@@ -356,7 +365,9 @@ jobs:
         run: |
           OUTPUT=$(task ckeletin:update:dry-run 2>&1)
           echo "$OUTPUT"
-          if echo "$OUTPUT" | grep -q "already up-to-date"; then
+          if echo "$OUTPUT" | grep -q "would stop ("; then
+            exit 1
+          elif echo "$OUTPUT" | grep -q "^No changes in the upstream framework"; then
             echo "has_update=false" >> "$GITHUB_OUTPUT"
           else
             echo "has_update=true" >> "$GITHUB_OUTPUT"
@@ -369,14 +380,19 @@ jobs:
         if: steps.check.outputs.has_update == 'true'
         id: compat
         run: |
-          if task ckeletin:update:check-compatibility 2>&1; then
+          if OUTPUT=$(task ckeletin:update:check-compatibility 2>&1); then
+            echo "$OUTPUT"
+            if echo "$OUTPUT" | grep -q "^No changes after preparing"; then
+              echo "unchanged=true" >> "$GITHUB_OUTPUT"
+            fi
             echo "compatible=true" >> "$GITHUB_OUTPUT"
           else
+            echo "$OUTPUT"
             echo "compatible=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create issue for available update
-        if: steps.check.outputs.has_update == 'true'
+        if: steps.check.outputs.has_update == 'true' && steps.compat.outputs.unchanged != 'true'
         uses: actions/github-script@v7
         with:
           script: |

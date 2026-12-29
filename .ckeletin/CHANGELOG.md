@@ -21,6 +21,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- Update previews exclude routine project renames. The dry run compares upstream revisions. The compatibility check shows prepared changes, including migrated support files, and skips the update recommendation when nothing would change.
+
 - Scaffold Markdown and YAML examples use the application's environment prefix. Initialization and updates now match the CLI for names starting with a digit. Updates leave application-owned guides and examples untouched.
 
 - The SBOM check distinguishes findings at the configured severity threshold from Grype errors. Both still fail the check. An empty report directory now triggers generation. Run `task check:sbom:vulns` for the full details.

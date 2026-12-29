@@ -11,7 +11,8 @@
 # would stop, and exits 0. --discard 1 may continue only for a committed
 # difference, and only in update mode. Uncommitted changes always stop.
 #
-# --result receives discarded=true when a committed difference is discarded,
+# For a dry run, --result carries the matching upstream commit if known.
+# For an update, --result receives discarded=true when a committed difference is discarded,
 # otherwise discarded=false when the command may continue.
 #
 # Bash 3.2. No namerefs. No sort -V.
@@ -24,6 +25,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/extract-archive.sh"
 mode=
 discard=0
 result=
+match=
 snap=
 
 # shellcheck disable=SC2329 # invoked from the EXIT trap
@@ -66,7 +68,9 @@ update | dry-run | compatibility) ;;
 esac
 
 write_result() {
-	if [ -n "$result" ]; then
+	if [ "$mode" = "dry-run" ] && [ -n "$result" ]; then
+		printf '%s\n' "$match" >"$result"
+	elif [ -n "$result" ]; then
 		printf 'discarded=%s\n' "$1" >"$result"
 	fi
 }
@@ -96,7 +100,7 @@ print_uncommitted() {
 	echo "Uncommitted changes in .ckeletin/:"
 	git --no-pager status --porcelain -- .ckeletin/
 	echo "Diff:"
-	git --no-pager diff HEAD -- .ckeletin/ || true
+	git --no-pager -c diff.autoRefreshIndex=false diff HEAD -- .ckeletin/ || true
 	while IFS= read -r path; do
 		[ -z "$path" ] && continue
 		if [ -f "$path" ]; then
@@ -151,15 +155,24 @@ from_version=$(read_version)
 porcelain=$(git --no-pager status --porcelain -- .ckeletin/ || true)
 if [ -n "$porcelain" ]; then
 	print_uncommitted
-	stop_for uncommitted
+	# A dry run may still compare the two upstream revisions. Never run
+	# the locally edited rewriters or use an uncommitted VERSION for it.
+	if [ "$mode" != "dry-run" ] || [ -z "$result" ]; then
+		stop_for uncommitted
+	fi
+	from_version=$(git show HEAD:.ckeletin/VERSION | tr -d '[:space:]') || stop_for uncommitted
 fi
 
-if ! git remote get-url ckeletin-upstream >/dev/null 2>&1; then
-	echo "framework-local-diff: remote ckeletin-upstream is not configured" >&2
-	exit 1
+remote=ckeletin-upstream
+if ! git remote get-url "$remote" >/dev/null 2>&1; then
+	if [ "$mode" = "update" ]; then
+		echo "framework-local-diff: remote ckeletin-upstream is not configured" >&2
+		exit 1
+	fi
+	remote="https://github.com/peiman/ckeleti""n-go.git"
 fi
 
-if ! git fetch ckeletin-upstream HEAD; then
+if ! git fetch "$remote" HEAD; then
 	echo "framework-local-diff: failed to fetch the upstream default branch" >&2
 	stop_for upstream_unavailable
 fi
@@ -175,7 +188,6 @@ if [ -z "$tip_version" ]; then
 	echo "Upstream .ckeletin/VERSION is empty."
 	stop_for unknown_version
 fi
-match=
 if [ "$tip_version" = "$from_version" ]; then
 	match=$upstream
 else
@@ -194,6 +206,10 @@ fi
 if [ -z "$match" ]; then
 	echo "No commit on the upstream default branch has .ckeletin/VERSION ${from_version}."
 	stop_for unknown_version
+fi
+
+if [ -n "$porcelain" ]; then
+	stop_for uncommitted
 fi
 
 snap=$(mktemp -d)
