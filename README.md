@@ -191,12 +191,12 @@ ckeletin-go follows a principled architecture with automated enforcement:
 
 - **Layered architecture** — 4-layer pattern (Entry → Command → Business Logic → Infrastructure) with validation ([ADR-009](.ckeletin/docs/adr/009-layered-architecture-pattern.md))
 - **JSON rendering** — Presentation code uses `.ckeletin/pkg/render` with only the Go standard library. Commands use `.ckeletin/pkg/output` for Cobra integration. Existing output callers keep their API ([ADR-015](.ckeletin/docs/adr/015-rendering-boundary.md)).
-- **Ultra-thin commands** — run functions ≤30 lines (enforced), delegate to business logic ([ADR-001](.ckeletin/docs/adr/001-ultra-thin-command-pattern.md))
+- **Ultra-thin commands** — Delegate business logic to `internal/`. Aim for 30 lines per `run*` function. New functions over 35 lines need a justified exemption ([ADR-001](.ckeletin/docs/adr/001-ultra-thin-command-pattern.md))
 - **Centralized configuration** — Type-safe registry with auto-generated constants ([ADR-002](.ckeletin/docs/adr/002-centralized-configuration-registry.md))
 - **Dependency injection** — Over mocking, for testability ([ADR-003](.ckeletin/docs/adr/003-dependency-injection-over-mocking.md))
 - **Dual-tool license compliance** — Source + binary analysis ([ADR-011](.ckeletin/docs/adr/011-license-compliance.md))
 - **Dev-only commands** — Via build tags ([ADR-012](.ckeletin/docs/adr/012-dev-commands-build-tags.md))
-- **Enforcement by automation** — Every ADR has machine-checkable validation, catching violations from humans and AI agents alike ([ADR-014](.ckeletin/docs/adr/014-adr-enforcement-policy.md))
+- **Enforcement audit** — See which decisions automated checks cover and where reviewers still need to exercise judgment ([ADR-014](.ckeletin/docs/adr/014-adr-enforcement-policy.md))
 
 All architectural decisions are documented in **[Architecture Decision Records](docs/adr/)**.
 

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The conformance check compares the framework audit with the numbered decisions and flags missing enforcement details.
+- The conformance check compares the framework audit with the numbered decisions and flags missing enforcement details. It also rejects a Full rating when the audit row or the decision’s ADR-001-style list identifies a gap.
 
 - The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
 

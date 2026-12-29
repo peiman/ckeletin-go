@@ -28,7 +28,8 @@ func TestEnforcementAuditInventory(t *testing.T) {
 	const rule = "| 014 | Audit | inventory check | Partial | Accuracy needs review |\n"
 	const manual = "| 015 | Design | *None* | Honor system | Human judgment |\n"
 	const valid = intro + header + first + rule + manual
-	write("000-workflow.md", "# Workflow")
+	const gapList = "**Honor-system gaps**:\n- Review exempt files.\n"
+	write("000-workflow.md", "# Workflow\n```md\n"+gapList+"```\n")
 	write("015-design.md", "# Design")
 	write("ARCHITECTURE.md", "# Index")
 	write(policy, valid)
@@ -43,6 +44,7 @@ func TestEnforcementAuditInventory(t *testing.T) {
 		{"stale row", valid + strings.Replace(first, "000", "099", 1), "099"},
 		{"unknown status", strings.Replace(valid, "Full", "Meta", 1), "status"},
 		{"no mechanism", strings.Replace(valid, "task check", "—", 1), "mechanism"},
+		{"full with gap", strings.Replace(valid, "Partial", "Full", 1), "Full"},
 		{"partial gap", strings.Replace(valid, "Accuracy needs review", "—", 1), "gap"},
 		{"manual gap", strings.Replace(valid, "Human judgment", " ", 1), "gap"},
 	} {
@@ -53,10 +55,23 @@ func TestEnforcementAuditInventory(t *testing.T) {
 	}
 	write(policy, valid)
 	require.NoError(t, checkAudit(dir))
+	write(policy, strings.Replace(valid, "Full | —", "Full | ", 1))
+	require.NoError(t, checkAudit(dir))
 	write(policy, strings.ReplaceAll(valid, "\n", "\r\n"))
 	require.NoError(t, checkAudit(dir))
+
+	write("000-workflow.md", "# Workflow\n"+gapList)
+	require.ErrorContains(t, checkAudit(dir), "ADR-000 claims Full")
+	write(policy, strings.Replace(valid, "Full | —", "Partial | Review exempt files", 1))
+	require.NoError(t, checkAudit(dir))
+
 	write("015-another.md", "# Duplicate")
 	require.ErrorContains(t, checkAudit(dir), "duplicate 015")
+}
+
+type auditDecision struct {
+	listed  bool
+	hasGaps bool
 }
 
 // Compare framework files with ADR-014 by ID. The project owns its separate 100+ series.
@@ -66,35 +81,40 @@ func checkAudit(dir string) error {
 		return err
 	}
 	numbered := regexp.MustCompile("^([0-9]{3})-.*[.]md$")
-	seen := make(map[string]bool)
+	decisions := make(map[string]*auditDecision)
 	for _, entry := range entries {
 		match := numbered.FindStringSubmatch(entry.Name())
 		if entry.IsDir() || match == nil {
 			continue
 		}
 		id := match[1]
-		if _, exists := seen[id]; exists {
+		if _, exists := decisions[id]; exists {
 			return fmt.Errorf("duplicate %s in framework decisions", id)
 		}
-		seen[id] = false
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return err
+		}
+		gaps := afterAuditLine(string(data), "**Honor-system gaps**:")
+		decisions[id] = &auditDecision{hasGaps: strings.HasPrefix(gaps, "- ")}
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "014-adr-enforcement-policy.md"))
 	if err != nil {
 		return err
 	}
-	if err := checkAuditRows(string(data), seen); err != nil {
+	if err := checkAuditRows(string(data), decisions); err != nil {
 		return err
 	}
-	for id, listed := range seen {
-		if !listed {
+	for id, decision := range decisions {
+		if !decision.listed {
 			return fmt.Errorf("ADR-%s missing from audit table", id)
 		}
 	}
 	return nil
 }
 
-// ADR-014 uses a single five-column table. Ignore headings in fenced examples.
-func auditSection(text string) string {
+// Ignore audit headings and gap lists in fenced examples.
+func afterAuditLine(text, label string) string {
 	fence := ""
 	for line, rest, more := strings.Cut(text, "\n"); more; line, rest, more = strings.Cut(rest, "\n") {
 		line = strings.TrimSpace(line)
@@ -106,15 +126,15 @@ func auditSection(text string) string {
 		}
 		if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
 			fence = line[:len(line)-len(strings.TrimLeft(line, line[:1]))]
-		} else if line == "## Enforcement Audit" {
+		} else if line == label {
 			return strings.TrimSpace(rest)
 		}
 	}
 	return ""
 }
 
-func checkAuditRows(text string, seen map[string]bool) error {
-	header, rest, _ := strings.Cut(auditSection(text), "\n")
+func checkAuditRows(text string, decisions map[string]*auditDecision) error {
+	header, rest, _ := strings.Cut(afterAuditLine(text, "## Enforcement Audit"), "\n")
 	divider, rows, _ := strings.Cut(rest, "\n")
 	columns := strings.Join(strings.Fields(header), "")
 	separator := regexp.MustCompile(`^(\|\s*:?-+:?\s*){5}\|$`)
@@ -134,17 +154,20 @@ func checkAuditRows(text string, seen map[string]bool) error {
 			cells[i] = strings.TrimSpace(cells[i])
 		}
 		id := cells[1]
-		listed, exists := seen[id]
+		decision, exists := decisions[id]
 		if !exists {
 			return fmt.Errorf("audit table lists unknown ADR-%s", id)
 		}
-		if listed {
+		if decision.listed {
 			return fmt.Errorf("duplicate %s in audit table", id)
 		}
 		if err := checkAuditFields(cells[3], cells[4], cells[5]); err != nil {
 			return fmt.Errorf("ADR-%s: %w", id, err)
 		}
-		seen[id] = true
+		if cells[4] == "Full" && decision.hasGaps {
+			return fmt.Errorf("ADR-%s claims Full enforcement but lists honor-system gaps", id)
+		}
+		decision.listed = true
 	}
 	return nil
 }
@@ -156,7 +179,11 @@ func checkAuditFields(mechanism, status, gap string) error {
 	if mechanism == "" || mechanism == "—" || (status != "Honor system" && mechanism == "*None*") {
 		return fmt.Errorf("missing enforcement mechanism")
 	}
-	if status != "Full" && (gap == "" || gap == "—") {
+	hasGap := gap != "" && gap != "—"
+	if status == "Full" && hasGap {
+		return fmt.Errorf("Full enforcement conflicts with the listed gap %q", gap)
+	}
+	if status != "Full" && !hasGap {
 		return fmt.Errorf("missing enforcement gap")
 	}
 	return nil
