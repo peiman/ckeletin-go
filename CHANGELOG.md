@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- New commands generated with `task generate:command` pass the layer check without a manual logging fix.
+
 - Framework updates accept configuration constants regenerated from committed application options. Manual changes still stop the update. Register application keys in `internal/config/commands/`.
 
 - Update previews exclude routine project renames. The dry run compares upstream revisions. The compatibility check shows prepared changes, including migrated support files, and skips the update recommendation when nothing would change.

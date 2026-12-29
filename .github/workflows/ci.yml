@@ -269,6 +269,15 @@ jobs:
           echo "name=$BINARY_NAME" >> "$GITHUB_OUTPUT"
           echo "Binary name: $BINARY_NAME"
 
+      # task init removes the reference-only scaffold tests from derived apps.
+      - name: Check a generated command against the new project's layers
+        if: hashFiles('test/integration/scaffold_init_test.go') != ''
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -tags 'dev scaffold' -count=1 -v -run '^TestScaffoldInit$/^generated_command' ./test/integration | tee "$RUNNER_TEMP/generated-command.log"
+          grep -F -- '--- PASS: TestScaffoldInit/generated_command_respects_the_project_layers' "$RUNNER_TEMP/generated-command.log"
+
       - name: Run Quality Checks (Fast - PRs only)
         if: github.event_name == 'pull_request'
         run: task check:fast
