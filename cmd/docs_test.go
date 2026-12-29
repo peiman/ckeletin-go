@@ -4,10 +4,13 @@ package cmd
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/logger"
 	"github.com/peiman/ckeletin-go/internal/docs"
+	"github.com/peiman/ckeletin-go/internal/projectdefaults"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
@@ -194,4 +197,22 @@ func TestConfigGuideIsPortable(t *testing.T) {
 	assert.Equal(t, guide, generate(custom, "native"))
 	assert.Contains(t, guide, "$XDG_CONFIG_HOME/demo-app/config.yaml")
 	assert.Contains(t, guide, "~/.config/demo-app/config.yaml")
+}
+
+func TestInvalidProjectDefaultsPreserveConfigGuide(t *testing.T) {
+	original := projectdefaults.TOML
+	t.Cleanup(func() { projectdefaults.TOML = original })
+	projectdefaults.TOML = []byte("[defaults]\n\"nope\" = \"x\"\n")
+
+	target := filepath.Join(t.TempDir(), "configuration.md")
+	require.NoError(t, os.WriteFile(target, []byte("previous guide"), 0600))
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.SetDefault("app.docs.output_format", docs.FormatMarkdown)
+	viper.SetDefault("app.docs.output_file", target)
+
+	require.ErrorContains(t, runDocsConfig(&cobra.Command{}, nil), "unknown option")
+	content, err := os.ReadFile(target)
+	require.NoError(t, err)
+	assert.Equal(t, "previous guide", string(content))
 }

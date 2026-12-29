@@ -164,6 +164,7 @@ func TestGenerateMarkdownDocs_NoFlagSaysConfigOrEnvironmentOnly(t *testing.T) {
 		Description:  "Example setting",
 		Type:         "string",
 		NoFlag:       true,
+		Required:     true,
 	}
 	var buf bytes.Buffer
 	generator := NewGenerator(Config{
@@ -176,6 +177,7 @@ func TestGenerateMarkdownDocs_NoFlagSaysConfigOrEnvironmentOnly(t *testing.T) {
 	output := buf.String()
 	assert.Contains(t, output, "`app.example_only`")
 	assert.Contains(t, output, "config file or environment only")
+	assert.Contains(t, output, " (Required) |")
 }
 
 // TestGenerateMarkdownDocs_YAMLError tests how markdown generation handles YAML errors
