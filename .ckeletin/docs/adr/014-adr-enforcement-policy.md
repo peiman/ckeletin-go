@@ -39,14 +39,19 @@ This section documents how the ADR is enforced, which tools run, and what gaps r
 
 ### 4. A living enforcement audit table tracks status
 
-The table below tracks the numbered framework decisions in this directory.
+The table covers this framework and the upstream Go reference project.
+Rows 100 and above belong only to that reference project. A generated
+application owns its own decisions in `docs/adr/` and keeps its records
+outside the replaceable framework. Generated projects omit the upstream
+`test/conformance` suite, including the audit and mock import checks.
+
 In the upstream Go reference repository, run
 `go test -count=1 -run '^TestEnforcementAudit' ./test/conformance` to
-compare the rows with the files. A Full rating requires a blank gap cell
-or an em dash. The test also rejects Full when a decision lists gaps
+compare the rows with numbered files in both ADR directories. The test
+also checks the number in a first-line `# ADR-NNN` heading when present.
+A Full rating requires a blank gap cell or an em dash. The test also rejects Full when a decision lists gaps
 using the `**Honor-system gaps**:` label and dash bullets, as in
 [ADR-001](001-ultra-thin-command-pattern.md#enforcement).
-Generated projects omit this test.
 Review each mechanism and gap when changing a decision.
 A matching row cannot establish that the tool enforces the rule.
 
@@ -55,21 +60,23 @@ A matching row cannot establish that the tool enforces the rule.
 | ADR | Title | Enforcement | Status | Gap |
 |-----|-------|------------|--------|-----|
 | 000 | Task usage and naming | `validate:task-naming` and `ckeletin:validate:hook-forwardings` | Partial | Compare CI, hooks and documented commands with the local tasks and flags. |
-| 001 | Ultra-thin commands | `validate:commands` + semgrep `no-os-exit` | Partial | Business logic detection is heuristic. Review each exemption reason and the file’s size and structure. |
-| 002 | Config registry | `validate:defaults` + `validate:config-consumption` | Full | — |
-| 003 | DI over mocking | Layering (go-arch-lint) + type system + coverage + semgrep `no-mock-frameworks` (advisory) | Full | — |
-| 004 | Security validation | `validate:security` + gosec + semgrep | Full | — |
-| 005 | Config constants | `validate:constants` | Full | — |
-| 006 | Structured logging | zerologlint + semgrep `no-fmt-print` + semgrep `log-error-and-return` | Full | — |
-| 007 | Bubble Tea UI | *None* | Honor system | Technology choice — low value to automate |
-| 008 | GoReleaser releases | `test:release` validates config | Partial | Config validation only, not process |
-| 009 | Layered architecture | `validate:layering` (go-arch-lint) | Full | — |
-| 010 | Package organization | `validate:package-organization` | Full | — |
-| 011 | License compliance | `check:license` (dual-tool) | Full | — |
-| 012 | Dev build tags | `validate:dev-build-tags` | Full | — |
-| 013 | Structured output | `validate:output` | Full | — |
-| 014 | Enforcement policy | TestEnforcementAudit | Partial | Review whether the listed mechanisms actually enforce each decision |
-| 015 | JSON rendering boundary | `validate:layering` and renderer dependency and compatibility tests | Full | — |
+| 001 | Ultra-thin commands | `validate:commands` and Semgrep `no-os-exit` in internal packages | Partial | Business logic detection is heuristic. Review each exemption reason and the file’s size and structure. |
+| 002 | Config registry | `validate:defaults` and `validate:config-consumption` | Partial | Both look for the spelling `viper`. Review aliased imports, exempt files and provider registration. |
+| 003 | Dependency injection | Go interfaces, `validate:layering`, Semgrep `no-mock-frameworks` and upstream `TestMockImports` | Partial | Review new constructors and test doubles. Import checks recognize specific mocking packages. |
+| 004 | Config validation | Runtime checks, `validate:security`, gosec, Semgrep and config tests | Partial | The script checks names. Verify each new loading path applies the file and value limits. |
+| 005 | Generated config keys | `validate:constants` compares regenerated keys | Partial | Review call sites for literal keys. The comparison only checks the generated file. |
+| 006 | Structured logging | zerologlint, Semgrep `no-fmt-print-in-cmd` and `log-error-and-return`, logger tests | Partial | Review level, context and destination. The rules match particular calls and paths. |
+| 007 | Optional Bubble Tea UI | *None* | Honor system | Choose a UI appropriate for the command. Other implementations can satisfy the interface. |
+| 008 | GoReleaser releases | `test:release` builds a snapshot. Tag CI gates publication on tests, build and conformance. | Partial | A snapshot skips publication. Verify the assets actually published for each target. |
+| 009 | Layered architecture | `validate:layering` checks configured imports with go-arch-lint | Partial | Review responsibilities and exclusions, including the entry point, scripts and tests. |
+| 010 | Package organization | `validate:package-organization` checks placement and public imports | Partial | Review exceptions, external usefulness and API compatibility. Transitive checks cover active normal and dev builds. |
+| 011 | License compliance | `check:license` runs go-licenses on source and lichen on the built binary | Partial | Review policy exceptions and dependencies unique to other target binaries. |
+| 012 | Dev build tags | `ckeletin:validate:dev-build-tags` and CI dev and production builds | Partial | The script matches text in `cmd/dev*.go`. Check filenames and whether the expression actually excludes production. |
+| 013 | Structured output and shadow logging | `validate:output`, JSON audit log tests and renderer tests | Partial | Review aliases, allowlisted writes and the data each command copies to the audit log. |
+| 014 | Enforcement policy | Upstream `TestEnforcementAudit` | Partial | Review decisions absent from both records, enforcement sections, tool scope and remaining gaps. |
+| 015 | JSON rendering boundary | `validate:layering`, upstream dependency tests, shared renderer and migration tests | Partial | The dependency test uses a dev build. Review other build variants and older consumers that retain permission to import the adapter. |
+| 016 | Framework update boundary | Upstream module and local change guards, compatibility check, upgrade and integration tests | Partial | Module detection assumes a first-line declaration. Each application owns its veto and tests for custom behavior. |
+| 100 | Upstream only, defer plugin architecture | Maintainer review | Honor system | Revisit the deferral when any adoption criterion in the upstream ADR is met. |
 
 ## Consequences
 
@@ -81,7 +88,7 @@ A matching row cannot establish that the tool enforces the rule.
 
 ### Negative
 - More validator scripts and semgrep rules to maintain
-- Some ADRs (007, 008) will remain partially honor-system
+- Review is still needed for context-dependent decisions
 - Overhead of keeping the audit table current
 
 ### Mitigations

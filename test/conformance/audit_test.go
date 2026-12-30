@@ -12,7 +12,8 @@ import (
 )
 
 func TestEnforcementAudit(t *testing.T) {
-	require.NoError(t, checkAudit(filepath.Join(conformanceRoot(t), ".ckeletin", "docs", "adr")))
+	root := conformanceRoot(t)
+	require.NoError(t, checkAudit(filepath.Join(root, ".ckeletin", "docs", "adr"), filepath.Join(root, "docs", "adr")))
 }
 
 func TestEnforcementAuditInventory(t *testing.T) {
@@ -42,6 +43,7 @@ func TestEnforcementAuditInventory(t *testing.T) {
 		{"missing row", intro + header + first + rule, "015"},
 		{"same count", intro + header + first + rule + first, "duplicate 000"},
 		{"stale row", valid + strings.Replace(first, "000", "099", 1), "099"},
+		{"blank title", strings.Replace(valid, "Workflow", " ", 1), "title"},
 		{"unknown status", strings.Replace(valid, "Full", "Meta", 1), "status"},
 		{"no mechanism", strings.Replace(valid, "task check", "—", 1), "mechanism"},
 		{"full with gap", strings.Replace(valid, "Partial", "Full", 1), "Full"},
@@ -65,6 +67,20 @@ func TestEnforcementAuditInventory(t *testing.T) {
 	write(policy, strings.Replace(valid, "Full | —", "Partial | Review exempt files", 1))
 	require.NoError(t, checkAudit(dir))
 
+	write("015-design.md", "# ADR-012: Wrong number")
+	require.ErrorContains(t, checkAudit(dir), "015-design.md names ADR-012")
+	write("015-design.md", "# ADR-015 — Design")
+	require.NoError(t, checkAudit(dir))
+
+	write("000-workflow.md", "# Workflow")
+	write(policy, valid)
+	project := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(project, "100-project.md"), []byte("# ADR-100: Project"), 0600))
+	require.ErrorContains(t, checkAudit(dir, project), "ADR-100 missing")
+	write(policy, valid+"| 100 | Project | Review | Honor system | Check adoption |\n")
+	require.NoError(t, checkAudit(dir, project))
+	require.ErrorContains(t, checkAudit(dir), "unknown ADR-100")
+
 	write("015-another.md", "# Duplicate")
 	require.ErrorContains(t, checkAudit(dir), "duplicate 015")
 }
@@ -74,29 +90,13 @@ type auditDecision struct {
 	hasGaps bool
 }
 
-// Compare framework files with ADR-014 by ID. The project owns its separate 100+ series.
-func checkAudit(dir string) error {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return err
-	}
-	numbered := regexp.MustCompile("^([0-9]{3})-.*[.]md$")
+// The upstream audit covers framework decisions and the reference project's own ADRs.
+func checkAudit(dir string, project ...string) error {
 	decisions := make(map[string]*auditDecision)
-	for _, entry := range entries {
-		match := numbered.FindStringSubmatch(entry.Name())
-		if entry.IsDir() || match == nil {
-			continue
-		}
-		id := match[1]
-		if _, exists := decisions[id]; exists {
-			return fmt.Errorf("duplicate %s in framework decisions", id)
-		}
-		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-		if err != nil {
+	for _, source := range append([]string{dir}, project...) {
+		if err := collectDecisions(source, decisions); err != nil {
 			return err
 		}
-		gaps := afterAuditLine(string(data), "**Honor-system gaps**:")
-		decisions[id] = &auditDecision{hasGaps: strings.HasPrefix(gaps, "- ")}
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "014-adr-enforcement-policy.md"))
 	if err != nil {
@@ -109,6 +109,35 @@ func checkAudit(dir string) error {
 		if !decision.listed {
 			return fmt.Errorf("ADR-%s missing from audit table", id)
 		}
+	}
+	return nil
+}
+
+func collectDecisions(dir string, decisions map[string]*auditDecision) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	numbered := regexp.MustCompile("^([0-9]{3})-.*[.]md$")
+	heading := regexp.MustCompile(`^# ADR-([0-9]+)\b`)
+	for _, entry := range entries {
+		match := numbered.FindStringSubmatch(entry.Name())
+		if entry.IsDir() || match == nil {
+			continue
+		}
+		id := match[1]
+		if _, exists := decisions[id]; exists {
+			return fmt.Errorf("duplicate %s in decisions", id)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return err
+		}
+		if title := heading.FindSubmatch(data); title != nil && string(title[1]) != id {
+			return fmt.Errorf("%s names ADR-%s", entry.Name(), title[1])
+		}
+		gaps := afterAuditLine(string(data), "**Honor-system gaps**:")
+		decisions[id] = &auditDecision{hasGaps: strings.HasPrefix(gaps, "- ")}
 	}
 	return nil
 }
@@ -160,6 +189,9 @@ func checkAuditRows(text string, decisions map[string]*auditDecision) error {
 		}
 		if decision.listed {
 			return fmt.Errorf("duplicate %s in audit table", id)
+		}
+		if cells[2] == "" || cells[2] == "—" {
+			return fmt.Errorf("ADR-%s: missing title", id)
 		}
 		if err := checkAuditFields(cells[3], cells[4], cells[5]); err != nil {
 			return fmt.Errorf("ADR-%s: %w", id, err)

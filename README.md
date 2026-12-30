@@ -29,12 +29,12 @@ The version badge is the application release. The framework version a derived pr
 
 ## TL;DR
 
-ckeletin-go is an AI-first Go CLI framework — every architectural rule is machine-checkable, so AI coding agents produce correct, well-structured code from day one. You get production-ready infrastructure with an updatable framework layer, so you can focus on your feature.
+ckeletin-go is an AI-first Go CLI framework with automated checks for common architectural mistakes. You get production-ready infrastructure with an updatable framework layer, so you can focus on your feature.
 
 - **AI agents build correctly here** — `AGENTS.md`, `CLAUDE.md`, hooks, and automated enforcement mean agents follow your architecture, not fight it
 - **Updatable framework** — `.ckeletin/` updates independently via `task ckeletin:update`. Your code is never touched. AI agent infrastructure improves automatically
 - **Read the code in 5 minutes** — Ultra-thin commands (run functions ≤30 lines, enforced). No framework magic to decode
-- **Ship with confidence** — ≥85% test coverage, automated architecture validation, GPL/AGPL blocking. Every rule is machine-checkable
+- **Ship with confidence** — ≥85% test coverage, automated architecture validation, GPL/AGPL blocking
 - **One command setup** — `task init name=myapp module=...` updates 40+ files. Start coding in 2 minutes
 
 ```bash
@@ -65,7 +65,7 @@ The updatable framework means you set up once and receive improvements over time
 
 ## Agent-Ready Architecture
 
-Most scaffolds produce code that AI agents can write *in* but not write *well in*. Agents guess at conventions, misconfigure flags, and drift from intended patterns. ckeletin-go solves this with **enforcement by automation** — every architectural rule is machine-checkable, so violations are caught whether the code comes from a human or an AI.
+Most scaffolds produce code that AI agents can write *in* but not write *well in*. Agents guess at conventions, misconfigure flags, and drift from intended patterns. The [enforcement audit](.ckeletin/docs/adr/014-adr-enforcement-policy.md#enforcement-audit) shows which mistakes tools catch and which decisions need review.
 
 ### The AI Configuration Stack
 

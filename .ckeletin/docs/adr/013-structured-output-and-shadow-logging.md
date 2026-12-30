@@ -1,4 +1,4 @@
-# ADR-012: Structured Output and Shadow Logging
+# ADR-013: Structured Output and Shadow Logging
 
 ## Status
 Accepted (Updated: 2026-11-22 - Command path, output flag, execute entry point, exit codes, text writers)
