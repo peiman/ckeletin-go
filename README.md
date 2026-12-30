@@ -296,6 +296,20 @@ Built-in commands: `ping` (demo), `config validate` (file + per-option validatio
 task doctor
 ```
 
+`./myapp --output json catalog` lists dispatched commands in `data.commands`
+and inherited flags in `data.global_flags`. For parser controls, look up
+`data.parser_exits` by `path`. The empty array means the root. The root
+reports `--help`, `--version` and the `help` command. The `["ping"]` row
+reports `--help`. Use `--output json --version` on its own. Both
+`ping --version` and `--version ping` fail.
+
+When present, `data.root_flags` describes ordinary options local to the root.
+With the default Cobra traversal, they apply to a root invocation only.
+These two extension fields are optional. Clients should allow unknown
+fields and consult command help when metadata is absent. Existing generated
+projects own `cmd/catalog.go` and its tests. A framework update leaves
+those files unchanged.
+
 For a command with one positional argument, use
 `withPositional(cmd, "id", true)` in the command layer before registration.
 Pass the bare command name in `Use` and leave `Args` unset. The helper sets
