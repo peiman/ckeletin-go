@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `task validate:commands` accepts non-English exemption reasons on or next to the marker. It ignores markers in Go strings and block comments. If a file relied on a header such as a copyright notice, add a reason explaining the exception.
+
 - New Go projects generate portable configuration guides. `docs config` explains the search order without saving the author's local directory. `--help` still shows the resolved paths. Existing projects own the documentation generator, so a framework update leaves it unchanged.
 
 - New commands generated with `task generate:command` pass the layer check without a manual logging fix.

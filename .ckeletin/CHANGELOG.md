@@ -21,6 +21,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- `task validate:commands` accepts non-English exemption reasons on or next to the marker. It ignores markers in Go strings and block comments. If a file relied on a header such as a copyright notice, add a reason explaining the exception.
+
 - The command generator now uses `logger.Component` in business logic. Existing commands are unchanged.
 
 - Framework updates accept configuration constants regenerated from committed application options. Manual changes still stop the update. Register application keys in `internal/config/commands/`.

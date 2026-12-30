@@ -52,38 +52,6 @@ ERRORS=0
 WARNINGS=0
 ERROR_DETAILS=""
 
-# An exemption marker must carry a human-readable reason: trailing text on the
-# marker line, or a comment with prose on the line directly above or below it.
-# File-path header comments (e.g. "// cmd/foo.go") do not count as a reason.
-marker_has_justification() {
-    local file="$1"
-    local lineno="$2"
-    local line adj
-
-    line=$(awk -v n="$lineno" 'NR == n' "$file")
-    if printf '%s' "${line#*ckeletin:allow-custom-command}" | grep -q '[A-Za-z]'; then
-        return 0
-    fi
-
-    for adj in $((lineno - 1)) $((lineno + 1)); do
-        if [ "$adj" -lt 1 ]; then
-            continue
-        fi
-        line=$(awk -v n="$adj" 'NR == n' "$file")
-        case "$line" in
-        //go:build*) continue ;;
-        esac
-        if printf '%s' "$line" | grep -qE '^//[[:space:]]*cmd/[^[:space:]]+\.go[[:space:]]*$'; then
-            continue
-        fi
-        if printf '%s' "$line" | grep -qE '^[[:space:]]*//.*[A-Za-z]'; then
-            return 0
-        fi
-    done
-
-    return 1
-}
-
 check_header "Validating ADR-001: Ultra-thin command pattern"
 
 # Get all command files (exclude framework files, tests, and helper files)
@@ -96,22 +64,41 @@ has_metadata() {
     return 1
 }
 
-while IFS= read -r cmd_file; do
-    [[ "$cmd_file" == ./cmd/* ]] || continue
-    cmd_file=${cmd_file#./}
-    case "${cmd_file##*/}" in *_test.go|root.go|flags.go|helpers.go|*_helpers.go|template*.go) continue ;; esac
-    cmd_name=$(basename "$cmd_file" .go)
+# Keep the marker-free path in Bash. Scan all possible exemptions in one
+# Go process, using only the standard library, even outside a module.
+classify_commands() {
+    local cmd_file candidates=""
+    while IFS= read -r cmd_file; do
+        [[ "$cmd_file" == ./cmd/* ]] || continue
+        cmd_file=${cmd_file#./}
+        case "${cmd_file##*/}" in *_test.go|root.go|flags.go|helpers.go|*_helpers.go|template*.go) continue ;; esac
+        if LC_ALL=C grep -Fq '// ckeletin:allow-custom-command' "$cmd_file"; then
+            candidates+="$cmd_file"$'\n'
+        elif [[ $? -eq 1 ]]; then
+            printf 'check\t%s\n' "$cmd_file"
+        else
+            return 1
+        fi
+    done <<< "$paths"
+    if [[ -n "$candidates" ]]; then
+        GO111MODULE=off GOWORK=off go run "$SCRIPT_DIR/command-markers/main.go" <<< "${candidates%$'\n'}"
+    fi
+}
 
-    # Whitelisted files skip the pattern checks, but the marker itself must
-    # say why the exemption exists (ADR-001, ADR-014)
-    marker_line=$(awk '/\/\/ ckeletin:allow-custom-command/ { print NR; exit }' "$cmd_file")
-    if [ -n "$marker_line" ]; then
-        if ! marker_has_justification "$cmd_file" "$marker_line"; then
+classified=$(classify_commands)
+while IFS=$'\t' read -r marker_status cmd_file; do
+    [[ -n "$cmd_file" ]] || continue
+    cmd_name=$(basename "$cmd_file" .go)
+    case "$marker_status" in
+        exempt) continue ;;
+        bare)
             ERROR_DETAILS+="$cmd_name: ckeletin:allow-custom-command marker has no justification (add a short reason on or next to the marker line)"$'\n'
             ((++ERRORS))
-        fi
-        continue
-    fi
+            continue
+            ;;
+        check) ;;
+        *) echo "Unexpected command marker status: $marker_status" >&2; exit 1 ;;
+    esac
 
     # Check 1: run* function length (the 30-line contract)
     # Measured from the `func runX(...)` line through its closing brace.
@@ -212,7 +199,7 @@ while IFS= read -r cmd_file; do
         ERROR_DETAILS+="$cmd_name: Possible business logic in command file (should be in internal/$cmd_name/)"$'\n'
         ((++WARNINGS))
     fi
-done <<< "$paths"
+done <<< "$classified"
 
 # The adoption ratchet: write the baseline, or fail on stale entries so the
 # list only shrinks.
