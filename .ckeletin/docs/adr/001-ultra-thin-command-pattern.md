@@ -127,9 +127,14 @@ Errors fail the build; warnings do not.
 **Escape hatch**: files that genuinely cannot follow the pattern (e.g.
 cobra-specific introspection, shell completion) may carry
 `// ckeletin:allow-custom-command — <short reason>`. The marker skips the
-pattern checks, but the justification is mandatory — it must appear on the
-marker line or in a comment directly above/below it (a file-path header
-comment like `// cmd/foo.go` does not count). A bare marker fails validation.
+pattern checks for the entire file. Write the reason on the marker line
+or in a standalone `//` comment immediately above or below it. Each
+marker needs a reason containing a letter from any writing system.
+
+The validator uses Go's scanner to recognize a marker at the start of
+a line comment. Text in strings or block comments cannot exempt a file.
+Common headers such as `// cmd/foo.go`, build directives, copyright
+notices with a year and SPDX license identifiers do not count as reasons.
 
 **Adoption ratchet**: a project that adopts the 35-line limit with long
 commands already in place records them once with
@@ -144,8 +149,9 @@ fail as before.
 **Honor-system gaps**:
 - The business-logic heuristic is grep-based and cannot prove logic is absent;
   layering enforcement (ADR-009, `validate:layering`) is the structural backstop.
-- Exempted files are validated only for marker justification; their size and
-  structure rely on code review.
+- The scanner checks for letters and filters known headers. Unrelated prose
+  can still pass. Review the reason for each exemption and the size and
+  structure of the exempt file.
 
 Related: the semgrep rule `ckeletin-no-os-exit` (ADR-001 metadata) keeps
 `os.Exit()` out of `internal/` packages so errors return to the cmd layer.

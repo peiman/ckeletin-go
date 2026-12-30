@@ -57,12 +57,10 @@ Verify that all configuration defaults are defined in the centralized registry.
 ```
 
 ### validate-command-patterns.sh
-Ensure command files follow the ultra-thin command pattern (ADR-001).
-
-**Usage:**
-```bash
-./scripts/validate-command-patterns.sh
-```
+Run `task validate:commands` to check the ultra-thin command pattern
+(ADR-001). For files containing marker text, the script runs
+`command-markers/main.go` once using the Go toolchain and standard library.
+Keep that helper alongside the script when copying the validator.
 
 ## Adding New Scripts
 
