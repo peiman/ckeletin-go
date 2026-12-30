@@ -70,6 +70,9 @@ We adopt a **Task-based Single Source of Truth (SSOT)** pattern where:
 
 ### Architecture
 
+The examples below illustrate the intended composition. For the actual
+commands, see the Taskfiles, workflow and hook configuration.
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                     Taskfile.yml (SSOT)                     │
@@ -146,16 +149,14 @@ pre-commit:
 # Before commit
 $ task check
 
-# CI runs the same command
-# Result: Zero drift, reproducible failures
+# For a CI failure, reproduce the particular task and flags from the job.
 ```
 
 ## Consequences
 
 ### Positive
 
-- **Zero Environment Drift**: Impossible for CI and local to diverge
-- **Reproducible CI Failures**: `task check` runs exactly what CI runs
+- **Reproducible checks**: developers can run the same Task commands as CI
 - **Single Point of Maintenance**: Update Taskfile once, applies everywhere
 - **Self-Documenting**: `task --list` shows all available commands
 - **Developer Experience**: Simple, consistent interface across the project
@@ -181,7 +182,21 @@ $ task check
 - **Version Pinning**: Task version pinned in CI for reproducibility
 - **Fallback**: Individual tasks can still be run directly if needed
 
-## Pattern Enforcement
+## Enforcement
+
+`task validate:task-naming` checks the task names it recognizes in the
+root Taskfile. `task ckeletin:validate:hook-forwardings` checks bare Task
+references in the framework's base hooks against the forwarding list.
+It also accepts namespaced framework tasks.
+
+**Honor-system gaps**:
+- Review which checks CI, hooks and `task check` actually run. Valid
+  names and forwardings cannot establish that the same checks and flags
+  are used, or that a hook delegates to Task at all.
+- Review documented commands against the Taskfiles. Examples and
+  instructions can drift even when the named tasks exist.
+
+### Pattern Enforcement
 
 This ADR enables **automated enforcement** of other architectural patterns:
 
@@ -218,42 +233,14 @@ Developers can:
 - Run a category: `task check:deps`
 - Run individual check: `task check:vuln`
 
-CI always runs: `task check` (complete validation)
+In the upstream quality job, pull requests run `task check:fast` with
+separate SAST and coverage steps. The full job runs `task check` on
+non-PR events. The base pre-commit hooks run a subset of checks.
 
 ## Version Pinning
 
-To ensure reproducibility, Task version is pinned in CI:
-
-```yaml
-env:
-  TASK_VERSION: '3.39.0'
-
-- name: Install Task
-  run: |
-    curl -sL https://taskfile.dev/install.sh | sh -s -- -b "$INSTALL_DIR" v${{ env.TASK_VERSION }}
-```
-
-This guarantees that:
-- CI behavior is reproducible over time
-- Task updates are intentional (update TASK_VERSION explicitly)
-- Old commits can be checked out and CI will behave identically
-
-## Compliance Validation
-
-The pattern is validated through multiple mechanisms:
-
-1. **Pre-commit hooks** run subset of checks before commits land
-2. **CI runs `task check`** on every push and pull request
-3. **Release process requires** `task check` to pass before tagging
-4. **Documentation mandates** `task check` before commits
-
-Example from CLAUDE.md:
-```markdown
-### Before Committing (MANDATORY)
-```bash
-task check  # Run ALL checks - this is non-negotiable
-```
-```
+The upstream CI workflow reads the Task version from `.github/TASK_VERSION`.
+Check `task --version` locally when reproducing a CI failure.
 
 ## Task Naming Convention
 
@@ -291,11 +278,10 @@ If you create an invalid task name:
 
 **Where it runs:**
 - ✅ Local: `task check` (before every commit)
-- ✅ Pre-commit: Via lefthook hooks
 - ✅ CI: Part of quality gate pipeline
 
 **How it works:**
-- Parses all task names from Taskfile.yml
+- Reads task names matching the expected indentation and spelling in Taskfile.yml
 - Validates action is from approved list
 - Provides smart suggestions using pattern matching
 - Detects typos (e.g., `tset:race` → suggests `test:race`)
@@ -362,7 +348,7 @@ verify-deps:
 
 - Rename or refactor scripts → only update Taskfile.yml
 - Lefthook, CI, and local commands remain unchanged
-- Consistent "always use Task" rule with zero exceptions
+- A common interface for shared checks
 - Task is the SSOT interface for ALL environments (local, Lefthook, CI)
 
 ### Complex Multi-Action Example: License Compliance

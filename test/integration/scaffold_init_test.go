@@ -124,6 +124,9 @@ func TestScaffoldInit(t *testing.T) {
 		assert.True(t, strings.HasPrefix(read("README.md"), "# "+testName+"\n"))
 		assert.Contains(t, read("AGENTS.md"), testName+" is a Go CLI application")
 		assert.NotContains(t, read("docs/adr/README.md"), "100-plugin-architecture")
+		audit := read(".ckeletin/docs/adr/014-adr-enforcement-policy.md")
+		assert.NotContains(t, audit, testName+" reference repository")
+		assert.NoDirExists(t, filepath.Join(tmpDir, "test", "conformance"))
 		assert.Contains(t, read("docs/framework-updates.md"), "github.com/peiman/ckeletin-go")
 		for _, path := range []string{"docs/configuration.md", "docs/examples/README.md",
 			"docs/examples/advanced-config.yaml", "docs/examples/production-config.yaml"} {
