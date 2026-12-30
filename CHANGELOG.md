@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- JSON `catalog` now lists help and version controls in `parser_exits` and ordinary root-only options in `root_flags` when present. Strict decoders must allow the new fields. See the [command guide](README.md#commands).
+
 - `task ckeletin:test:upgrade` checks project vetoes and configuration generation using the installed framework. [Migration notes](docs/framework-updates.md#keeping-project-tests-when-the-updater-changes) explain how existing projects can share the fixture and retain their own assertions.
 
 - The JSON catalog describes the optional shell for `completion` and lists its accepted values. New projects can register one positional argument with `withPositional`.

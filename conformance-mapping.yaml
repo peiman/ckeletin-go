@@ -640,15 +640,18 @@ requirements:
       matching the cross-implementation contract agreed with ckeletin-rust: the
       required core (long/required/takes_value) is always present and optional
       fields (short/description/default) are omitted when absent.
-      TestCatalogJSONMatchesParser compares emitted JSON paths recursively
-      with available Cobra commands, excluding help. It checks visible global
-      and local flags at their own paths, including requiredness and value
-      consumption. The file removal test checks presence only.
+      TestCatalogJSONMatchesParser compares emitted paths and flags in
+      both directions against Cobra, including short names, requiredness
+      and value consumption. Optional parser_exits records visible help
+      and version controls by path. Optional root_flags lists other
+      non-inherited root options. TestCatalogRootScope exercises root
+      and child placement with default traversal. The check does not
+      infer custom argument validators or a client's unknown-field policy.
     checks:
       - "test -f cmd/catalog.go"
       - "test -f .ckeletin/pkg/catalog/catalog.go"
       - "grep -q 'MustAddToRoot(catalogCmd)' cmd/catalog.go"
-      - "go test -count=1 ./cmd -run '^TestCatalogJSONMatchesParser$'"
+      - "go test -count=1 ./cmd -run '^TestCatalog(JSONMatchesParser|RootScope)$'"
     violation_tests:
       - "test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved"
       - "cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath"

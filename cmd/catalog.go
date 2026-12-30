@@ -19,6 +19,7 @@
 package cmd
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/peiman/ckeletin-go/.ckeletin/pkg/catalog"
@@ -60,32 +61,69 @@ func runCatalog(cmd *cobra.Command, _ []string) error {
 	return err
 }
 
-// buildCatalog derives the catalog from a cobra command tree. Global (persistent)
-// flags are collected once at the top level, not duplicated into each command.
-func buildCatalog(root *cobra.Command) catalog.Catalog {
-	return catalog.Catalog{
-		Name:        root.Name(),
-		Description: root.Short,
-		GlobalFlags: catalogFlags(root.PersistentFlags()),
-		Commands:    walkCommands(root.Commands()),
-	}
+// Keep parser controls out of the dispatch schema and the human-readable list.
+// Existing applications own this command and can keep using catalog.Catalog.
+type discovery struct {
+	catalog.Catalog
+	RootFlags   []catalog.Flag `json:"root_flags,omitempty"`
+	ParserExits []parserExit   `json:"parser_exits,omitempty"`
 }
 
-func walkCommands(cmds []*cobra.Command) []catalog.Command {
-	out := make([]catalog.Command, 0, len(cmds))
-	for _, c := range cmds {
-		if !includeInCatalog(c) {
-			continue
-		}
-		out = append(out, catalog.Command{
-			Name:           c.Name(),
-			Description:    c.Short,
-			Flags:          catalogFlags(c.LocalNonPersistentFlags()),
-			PositionalArgs: catalogPositionals(c),
-			Commands:       walkCommands(c.Commands()),
-		})
+type parserExit struct {
+	Path     []string          `json:"path"`
+	Flags    []catalog.Flag    `json:"flags"`
+	Commands []catalog.Command `json:"commands"`
+}
+
+func buildCatalog(root *cobra.Command) discovery {
+	root.InitDefaultHelpCmd()
+	var result discovery
+	entry := result.walk(root, []string{})
+	result.Name, result.Description = entry.Name, entry.Description
+	result.GlobalFlags = catalogFlags(root.PersistentFlags())
+	result.RootFlags, result.Commands = entry.Flags, entry.Commands
+	return result
+}
+
+// Cobra installs these flags lazily when executing a command. A child can
+// have an ordinary --version option when it has no version of its own.
+func (d *discovery) walk(c *cobra.Command, path []string) catalog.Command {
+	c.InitDefaultHelpFlag()
+	c.InitDefaultVersionFlag()
+	entry := catalog.Command{
+		Name: c.Name(), Description: c.Short,
+		Flags: []catalog.Flag{}, Commands: []catalog.Command{},
+		PositionalArgs: catalogPositionals(c),
 	}
-	return out
+	exits := parserExit{Path: path, Flags: []catalog.Flag{}, Commands: []catalog.Command{}}
+	local := c.LocalFlags()
+	if !c.HasParent() {
+		local = c.LocalNonPersistentFlags()
+	}
+	for _, flag := range catalogFlags(local) {
+		if flag.Long == "help" || (flag.Long == "version" && c.Version != "") {
+			exits.Flags = append(exits.Flags, flag)
+		} else {
+			entry.Flags = append(entry.Flags, flag)
+		}
+	}
+	for _, child := range c.Commands() {
+		commands := &entry.Commands
+		if !child.IsAvailableCommand() {
+			// Cobra's designated help command is runnable but unavailable
+			// for ordinary dispatch. A user command called help can be available.
+			if child.Hidden || child.Deprecated != "" || !child.Runnable() {
+				continue
+			}
+			commands = &exits.Commands
+		}
+		childPath := append(slices.Clone(path), child.Name())
+		*commands = append(*commands, d.walk(child, childPath))
+	}
+	if len(exits.Flags)+len(exits.Commands) != 0 {
+		d.ParserExits = append(d.ParserExits, exits)
+	}
+	return entry
 }
 
 const (
@@ -133,22 +171,10 @@ func catalogPositionals(cmd *cobra.Command) []catalog.Positional {
 	return []catalog.Positional{arg}
 }
 
-// includeInCatalog drops cobra's auto-generated `help` command and any hidden or
-// otherwise-unavailable command; the application's own surface stays — including
-// the catalog command itself (self-referential) and the completion command.
-func includeInCatalog(c *cobra.Command) bool {
-	if c.Name() == "help" {
-		return false
-	}
-	return c.IsAvailableCommand()
-}
-
 func catalogFlags(fs *pflag.FlagSet) []catalog.Flag {
 	out := make([]catalog.Flag, 0)
 	fs.VisitAll(func(f *pflag.Flag) {
-		// --help / --version are universal cobra scaffolding, not part of the
-		// application's surface; hidden flags MAY be excluded (R2).
-		if f.Name == "help" || f.Name == "version" || f.Hidden {
+		if f.Hidden {
 			return
 		}
 		out = append(out, catalogFlag(f))
@@ -157,8 +183,8 @@ func catalogFlags(fs *pflag.FlagSet) []catalog.Flag {
 }
 
 func catalogFlag(f *pflag.Flag) catalog.Flag {
-	// A boolean switch reports value type "bool"; everything else consumes a value.
-	takesValue := f.Value.Type() != "bool"
+	// pflag allows non-boolean options to supply a value when used bare.
+	takesValue := f.NoOptDefVal == ""
 
 	cf := catalog.Flag{
 		Long:        f.Name,
@@ -180,5 +206,5 @@ func catalogFlag(f *pflag.Flag) catalog.Flag {
 // stores required-ness as the BashCompOneRequiredFlag annotation, not a getter.
 func flagRequired(f *pflag.Flag) bool {
 	vals, ok := f.Annotations[cobra.BashCompOneRequiredFlag]
-	return ok && len(vals) == 1 && vals[0] == "true"
+	return ok && len(vals) > 0 && vals[0] == "true"
 }
