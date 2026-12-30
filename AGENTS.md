@@ -121,7 +121,7 @@ Golden files: `task test:golden`, and `task test:golden:update` only after revie
 
 ## ADRs
 
-Read the ADR before changing the architecture it records. Each one has an `## Enforcement` section ([ADR-014](.ckeletin/docs/adr/014-adr-enforcement-policy.md)).
+Read the ADR before changing the architecture it records. Check the [enforcement audit](.ckeletin/docs/adr/014-adr-enforcement-policy.md#enforcement-audit) for the controls and remaining gaps.
 
 | Working on | Read |
 |------------|------|

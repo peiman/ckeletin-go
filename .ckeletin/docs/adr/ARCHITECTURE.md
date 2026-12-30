@@ -28,7 +28,7 @@
 
 **ckeletin-go** is a production-ready Go CLI scaffold powered by an updatable framework layer. It provides a complete foundation for building command-line tools with:
 
-- **Ultra-thin command layer** (run functions ≤30 lines, enforced)
+- **Ultra-thin command layer** (run functions target 30 lines, warnings at 31–35)
 - **Centralized configuration** with type-safe access
 - **Structured logging** with dual output (console + file)
 - **Interactive terminal UIs** using Bubble Tea
@@ -731,6 +731,7 @@ This table shows how the ADRs interact to create the overall architecture:
 | **[ADR-013](013-structured-output-and-shadow-logging.md)** | Structured output | ADR-006 | Shadow logging pattern and checkmate library for beautiful terminal output, builds on logging standards (006) |
 | **[ADR-014](014-adr-enforcement-policy.md)** | ADR enforcement | All ADRs | Every ADR must have automated enforcement where feasible; defines enforcement ladder (compile-time > linter > semgrep > validator > CI > honor system) and tracks audit status |
 | **[ADR-015](015-rendering-boundary.md)** | JSON rendering | ADR-009, 013 | Keep Cobra in command code and share one renderer across both APIs |
+| **[ADR-016](016-framework-update-boundary.md)** | Framework updates | ADR-010, 015 | Preserve application code and unrelated staged work when replacing the framework |
 
 ### Dependency Graph
 
