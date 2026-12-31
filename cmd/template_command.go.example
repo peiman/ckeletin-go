@@ -3,6 +3,7 @@
 package cmd
 
 import (
+	"github.com/peiman/ckeletin-go/.ckeletin/pkg/config"
 	"github.com/peiman/ckeletin-go/internal/config/commands"
 	"github.com/peiman/ckeletin-go/internal/template"
 	"github.com/spf13/cobra"
@@ -20,7 +21,7 @@ func init() {
 // ui.JSONResponder on your result type.
 func runTemplate(cmd *cobra.Command, args []string) error {
 	cfg := template.Config{
-		ExampleOption: getConfigValueWithFlags[string](cmd, "example-flag", "app.template.example_option"),
+		ExampleOption: getConfigValueWithFlags[string](cmd, "example-flag", config.KeyAppTemplateExampleOption),
 		// Add more config fields as needed
 	}
 	return template.NewExecutor(cfg, cmd.OutOrStdout()).Execute()

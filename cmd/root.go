@@ -844,8 +844,8 @@ func setupCommandConfig(cmd *cobra.Command) {
 //
 // Example usage:
 //
-//	message := getConfigValueWithFlags[string](cmd, "message", "app.ping.output_message")
-//	enabled := getConfigValueWithFlags[bool](cmd, "ui", "app.ping.ui")
+//	message := getConfigValueWithFlags[string](cmd, "message", config.KeyAppPingOutputMessage)
+//	enabled := getConfigValueWithFlags[bool](cmd, "ui", config.KeyAppPingUi)
 //
 // Parameters:
 //   - cmd: The cobra.Command instance containing flags

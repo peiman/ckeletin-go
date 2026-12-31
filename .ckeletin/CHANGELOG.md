@@ -9,6 +9,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Added
 
+- `task validate:constants` now flags literal configuration keys passed directly to `getConfigValueWithFlags` in command files. Replace the third argument with the generated constant. The check travels with framework updates.
+
 - Framework updates now carry the tests for project vetoes and optional configuration. Run `task ckeletin:test:upgrade` to check both. Existing applications keep their own integration tests and can migrate their setup to `upgradecheck.Setup`.
 
 - Catalog commands can carry ordered positional arguments with names, requiredness and optional choices. The field is omitted for commands without structured metadata.
