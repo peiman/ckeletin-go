@@ -2,6 +2,7 @@ package main
 
 import (
 	"io/fs"
+	"os"
 	"testing"
 	"testing/fstest"
 
@@ -50,4 +51,26 @@ func TestUnreadableCommandSource(t *testing.T) {
 		"cmd/run.go": {Mode: fs.ModeSymlink, Data: []byte("missing.go")},
 	}
 	require.ErrorIs(t, check(files), fs.ErrNotExist)
+}
+
+func TestMissingCommandDirectory(t *testing.T) {
+	require.ErrorIs(t, check(fstest.MapFS{}), fs.ErrNotExist)
+}
+
+func TestCommandPreservesSource(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.Mkdir("cmd", 0700))
+	const path = "cmd/greet.go"
+	const source = `package cmd
+func greet() {
+	_ = getConfigValueWithFlags[string](cmd, "greeting", config.KeyAppGreeting)
+}
+`
+	require.NoError(t, os.WriteFile(path, []byte(source), 0600))
+
+	main()
+
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, source, string(got))
 }
