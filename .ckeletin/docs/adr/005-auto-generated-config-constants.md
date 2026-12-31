@@ -68,7 +68,18 @@ message := getConfigValueWithFlags[string](cmd, "message", config.KeyAppPingOutp
 3. Use generated constant in code
 4. Pre-commit hook validates consistency automatically
 
-The `task validate:constants` command can be run manually to verify constants are current.
+## Enforcement
+
+`task check` runs `task validate:constants`. It compares the generated file
+with the registry and [parses direct calls](../../scripts/config-keys/main.go)
+to `getConfigValueWithFlags[T]` in non-test `cmd/*.go` files. A literal
+third argument fails. The flag name can still be a string.
+
+**Honor-system gaps**:
+- Review aliases, computed keys and other lookup paths. The parser sees
+  direct syntax and does not trace values through the program.
+- Verify that each command reads the intended setting. A valid generated
+  constant can still name the wrong option.
 
 ## References
 - `.ckeletin/scripts/generate-config-constants.go` - Generator

@@ -352,6 +352,10 @@ task ckeletin:update discard_local=1     # Discard a committed local framework e
 
 The updater ships its own veto and generator tests. [Keep your project assertions](docs/framework-updates.md#keeping-project-tests-when-the-updater-changes) when migrating older tests.
 
+After an update, `task validate:constants` scans your commands for hardcoded lookup keys.
+If it flags `getConfigValueWithFlags`, keep the flag name and use the generated
+constant for the third argument. See [ADR-005](.ckeletin/docs/adr/005-auto-generated-config-constants.md#enforcement).
+
 Projects with [only framework settings](docs/framework-updates.md#projects-without-command-options) can omit `internal/config/commands`. If present, the package must compile.
 
 Set [`PREVIEW_TASK`](docs/framework-updates.md#step-2-check-compatibility) to require a project task in the temporary copy before replacement. The default preview prepares the candidate, builds the application and tests the framework.

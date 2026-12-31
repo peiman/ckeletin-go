@@ -87,4 +87,13 @@ if ! diff -q "$TEMP_CURRENT" "$TEMP_FRESH" > /dev/null 2>&1; then
     exit 1
 fi
 
+# Regeneration cannot detect a typo at the command's lookup site.
+if [ -d cmd ] && ! CALLS=$(GO111MODULE=off GOWORK=off go run "$SCRIPT_DIR/config-keys/main.go" 2>&1); then
+    check_failure \
+        "Cannot validate command configuration keys" \
+        "$CALLS" \
+        "Check the reported source, then re-run task validate:constants"
+    exit 1
+fi
+
 check_success "Config constants are up-to-date"
