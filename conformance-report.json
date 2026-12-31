@@ -631,11 +631,12 @@
         "go test -count=1 -run '^TestEnforcementAudit' ./test/conformance"
       ],
       "enforcement_level": "test",
-      "evidence": "The framework audit check requires a gap for every partial or honor-system row. Review whether each explanation describes the remaining work and why it cannot be automated.\n",
+      "evidence": "TestEnforcementAudit checks for an enforcement mechanism and a gap on partial and honor-system rows. It rejects standalone placeholders such as TBD. Reviewers assess the actual tool, the unguarded behavior and why further automation is infeasible.\n",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
-        "test/conformance/audit_test.go::TestEnforcementAuditInventory"
+        "test/conformance/audit_test.go::TestEnforcementAuditInventory",
+        "test/conformance/audit_test.go::TestEnforcementAuditPlaceholders"
       ]
     },
     "CKSPEC-ENF-004": {
