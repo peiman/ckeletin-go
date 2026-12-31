@@ -85,6 +85,18 @@ func TestEnforcementAuditInventory(t *testing.T) {
 	require.ErrorContains(t, checkAudit(dir), "duplicate 015")
 }
 
+func TestEnforcementAuditPlaceholders(t *testing.T) {
+	for _, token := range []string{"", "-", "–", "—", " ToDo ", "tBd", " n/a "} {
+		require.ErrorContains(t, checkAuditFields(token, "Partial", "Review callers"), "missing enforcement mechanism", "token %q", token)
+		require.ErrorContains(t, checkAuditFields(token, "Full", "—"), "missing enforcement mechanism", "token %q", token)
+		require.ErrorContains(t, checkAuditFields("task check", "Partial", token), "missing enforcement gap", "token %q", token)
+		require.ErrorContains(t, checkAuditFields("*None*", "Honor system", token), "missing enforcement gap", "token %q", token)
+	}
+	require.NoError(t, checkAuditFields("*None*", "Honor system", "انسان باید هدف فرمان را بررسی کند."))
+	require.NoError(t, checkAuditFields("task check", "Partial", "Granska TODO i exempel där kontrollen saknar kontext."))
+	require.ErrorContains(t, checkAuditFields("task check", "Full", "TBD"), "Full enforcement")
+}
+
 type auditDecision struct {
 	listed  bool
 	hasGaps bool
@@ -204,18 +216,27 @@ func checkAuditRows(text string, decisions map[string]*auditDecision) error {
 	return nil
 }
 
+// A placeholder cannot supply a required field. The relevance of prose
+// and the feasibility of further automation are review decisions.
+func missingAuditField(value string) bool {
+	switch strings.ToUpper(strings.TrimSpace(value)) {
+	case "", "-", "–", "—", "TODO", "TBD", "N/A":
+		return true
+	}
+	return false
+}
+
 func checkAuditFields(mechanism, status, gap string) error {
 	if status != "Full" && status != "Partial" && status != "Honor system" {
 		return fmt.Errorf("unknown enforcement status %q", status)
 	}
-	if mechanism == "" || mechanism == "—" || (status != "Honor system" && mechanism == "*None*") {
+	if missingAuditField(mechanism) || (status != "Honor system" && mechanism == "*None*") {
 		return fmt.Errorf("missing enforcement mechanism")
 	}
-	hasGap := gap != "" && gap != "—"
-	if status == "Full" && hasGap {
+	if status == "Full" && gap != "" && gap != "—" {
 		return fmt.Errorf("Full enforcement conflicts with the listed gap %q", gap)
 	}
-	if status != "Full" && !hasGap {
+	if status != "Full" && missingAuditField(gap) {
 		return fmt.Errorf("missing enforcement gap")
 	}
 	return nil
