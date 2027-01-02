@@ -232,6 +232,14 @@ git commit -m "feat: update summary format"
 
 ### Coverage
 
+Run `task test:coverage` before pushing. The patch check compares committed
+changes in HEAD with the common ancestor of the base. Fetch your target
+first. The default is the locally available `origin/main`, falling back to
+local `main` when the tracking ref is absent. Use
+`BASE_BRANCH=origin/release task test:coverage` to choose another target.
+If history is too shallow to find a common ancestor, fetch more history.
+An empty index says nothing about a committed patch.
+
 ```bash
 # Generate coverage report
 task test:coverage:html
