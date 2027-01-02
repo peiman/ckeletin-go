@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `task test:coverage` now runs the main test suite once for both coverage checks. A package still needs its own tests for project coverage. The patch check also counts hits from other packages.
+
+- Patch coverage uses the locally fetched `origin/main` before local `main`. Set `BASE_BRANCH` for another target. A missing base or failed comparison now stops the check instead of passing an empty patch.
+
 - GitHub releases show the tagged section of `CHANGELOG.md` under **What changed** without a second list of commits. Before tagging, add one dated section for that version and review its contents. The release job stops if the section is missing, empty or duplicated. Existing projects own their release workflow and GoReleaser configuration.
 
 - `task validate:commands` accepts non-English exemption reasons on or next to the marker. It ignores markers in Go strings and block comments. If a file relied on a header such as a copyright notice, add a reason explaining the exception.

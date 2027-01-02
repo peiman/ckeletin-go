@@ -826,9 +826,21 @@ tasks:
     silent: true
     cmd: |
       {{._TEST_ENV_PRELUDE}}
-      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- -v -tags dev -coverprofile=coverage.raw.txt -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
-      gocovmerge coverage.raw.txt > {{.COVERAGE_TXT}}
-      rm -f coverage.raw.txt
+      {{if ._CHECK_PROJECT}}
+      # Capture each real test binary once, including packages with cached results.
+      scratch=$({{._UPDATE_MKTEMP}} -d)
+      trap 'rm -rf "$scratch"' EXIT
+      raw="$scratch/raw"
+      {{else}}
+      raw=coverage.raw.txt
+      {{end}}
+      gotestsum --format short --jsonfile {{.TEST_OUTPUT_JSON}} --hide-summary=skipped -- {{if ._CHECK_PROJECT}}-count=1 "-exec=bash \"{{.SCRIPTS_DIR}}/capture-profile.sh\" \"$scratch\"" {{end}}-v -tags dev -coverprofile="$raw" -covermode=atomic -coverpkg=./...,{{._MODULE_PATH}}/.ckeletin/pkg/...,{{._MODULE_PATH}}/.ckeletin/test/upgradecheck ./... ./.ckeletin/pkg/... ./.ckeletin/scripts/...
+      gocovmerge "$raw" > "{{.COVERAGE_TXT}}"
+      {{if ._CHECK_PROJECT}}
+      COVERAGE_FILE="{{.COVERAGE_TXT}}" bash "{{.SCRIPTS_DIR}}/check-coverage-project.sh" "$scratch" "{{._MODULE_PATH}}"
+      {{else}}
+      rm -f "$raw"
+      {{end}}
 
   # Keep the updater test outside candidate preparation. An absent or skipped
   # test must fail the gate even when go test itself exits successfully.
@@ -955,21 +967,20 @@ tasks:
   test:coverage:
     desc: Run tests once, then check coverage thresholds
     cmds:
-      - task: test
-      - '{{.SCRIPTS_DIR}}/check-coverage-patch.sh'
-      - '{{.SCRIPTS_DIR}}/check-coverage-project.sh'
+      - task: test:coverage:project
+      - 'COVERAGE_FILE="{{.COVERAGE_TXT}}" bash "{{.SCRIPTS_DIR}}/check-coverage-patch.sh"'
 
   test:coverage:project:
     desc: Check project coverage meets threshold
-    deps: [test]
     cmds:
-      - '{{.SCRIPTS_DIR}}/check-coverage-project.sh'
+      - task: test
+        vars: {_CHECK_PROJECT: "true"}
 
   test:coverage:patch:
     desc: Check patch coverage for changed lines
     deps: [test]
     cmds:
-      - '{{.SCRIPTS_DIR}}/check-coverage-patch.sh'
+      - 'COVERAGE_FILE="{{.COVERAGE_TXT}}" bash "{{.SCRIPTS_DIR}}/check-coverage-patch.sh"'
 
   # --- Benchmarks ---
 
