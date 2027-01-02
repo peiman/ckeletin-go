@@ -23,6 +23,8 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
+- `task test:coverage` now runs the main test suite once for both coverage checks. A package still needs its own tests for project coverage. The patch check also counts hits from other packages.
+
 - Patch coverage uses the locally fetched `origin/main` before local `main`. Set `BASE_BRANCH` for another target. A missing base or failed comparison now stops the check instead of passing an empty patch.
 
 - `task validate:commands` accepts non-English exemption reasons on or next to the marker. It ignores markers in Go strings and block comments. If a file relied on a header such as a copyright notice, add a reason explaining the exception.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # TEST-002. Count every statement reported by the per-package test run.
-set -eo pipefail
+set -euo pipefail
 
 COVERAGE_FILE="${COVERAGE_FILE:-coverage.txt}"
 MIN_COVERAGE="${MIN_COVERAGE:-85.0}"
@@ -18,25 +18,61 @@ if ! [[ "$MIN_COVERAGE" =~ ^[0-9]+([.][0-9]+)?$ ]] ||
     exit 1
 fi
 
-# Calculate per-package coverage from go test output.
-#
-# The primary coverage file (coverage.txt) uses -coverpkg=./... which instruments
-# each source file once per test binary. This creates overlapping coverage blocks
-# with different boundaries that inflate the total statement count and undercount
-# actual coverage. For accurate threshold enforcement, we generate a separate
-# per-package coverage profile where each package is only instrumented once.
 PERPKG_COV=$(mktemp)
-GO_TEST_ERR=$(mktemp)
-trap 'rm -f "$PERPKG_COV" "$GO_TEST_ERR"' EXIT
+trap 'rm -f "$PERPKG_COV"' EXIT
 
-# Run inside the if-condition so set -e doesn't abort before we can surface
-# the go test stderr. A failing `go test -tags dev` means the tree is broken;
-# falling back to the primary profile would let a broken tree pass (fail-open)
-if ! go test -tags dev -coverprofile="$PERPKG_COV" -covermode=atomic ./... ./.ckeletin/pkg/... 2> "$GO_TEST_ERR" \
-    || [ ! -s "$PERPKG_COV" ]; then
-    echo "❌ Failed to generate per-package coverage profile"
-    cat "$GO_TEST_ERR" >&2
-    exit 1
+if [[ $# == 0 ]]; then
+    # Standalone callers have no package provenance. Preserve their fresh
+    # measurement and never treat the cross-package upload as project data.
+    if ! go test -tags dev -coverprofile="$PERPKG_COV" -covermode=atomic ./... ./.ckeletin/pkg/...; then
+        echo "❌ Failed to generate per-package coverage profile" >&2
+        exit 1
+    fi
+else
+    # Use the same package set as the standalone gate. A package without
+    # tests has no binary. Its statements count as uncovered, even if a
+    # different package exercised them. A missing test binary is an error.
+    scratch=$1
+    module=$2
+    go list -tags dev -f '{{.ImportPath}} {{if or .TestGoFiles .XTestGoFiles}}tested{{else}}untested{{end}}' \
+        ./... ./.ckeletin/pkg/... > "$scratch/manifest"
+    awk -v root="$scratch/packages" -v module="$module" '
+    function fail(msg) { failed=1; print msg > "/dev/stderr"; exit 1 }
+    # Keep the entire filename, source range and statement count in the key.
+    function region(line) { sub(/ [0-9]+$/, "", line); return line }
+    function owner(key) { sub(/\/[^\/]+$/, "", key); return key }
+    NR==FNR {
+        pkg=$1
+        packages[pkg]=$2
+        if ($2 == "untested") next
+        if (pkg != module && index(pkg, module "/") != 1) fail("Unexpected package: " pkg)
+        file=root substr(pkg,length(module)+1) "/.profile"
+        if ((getline line <file) != 1 || line != "mode: atomic")
+            fail("Missing package profile: " pkg)
+        while ((getline line <file) > 0) {
+            if (owner(line) == pkg) owned[region(line)]=line
+        }
+        close(file)
+        next
+    }
+    # The upload must contain each atomic block once with the sum of hits.
+    FILENAME == ARGV[2] {
+        if (FNR > 1) raw[region($0)]+=$NF
+        next
+    }
+    FNR==1 { print; next }
+    {
+        key=region($0)
+        if (!(key in raw) || raw[key] != $NF) fail("Unexpected merged block: " key)
+        delete raw[key]
+        pkg=owner($0)
+        if (!(pkg in packages)) next
+        if (packages[pkg] == "untested") { $NF=0; print; next }
+        if (!(key in owned)) fail("Missing coverage block: " key)
+        print owned[key]
+    }
+    END { if (!failed) for (key in raw) fail("Missing merged block: " key) }
+    ' "$scratch/manifest" "$scratch/raw" "$COVERAGE_FILE" > "$PERPKG_COV"
 fi
 
 # Compare the raw counts before formatting. A displayed percentage can round
