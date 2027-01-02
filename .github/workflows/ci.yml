@@ -377,6 +377,34 @@ jobs:
           fi
           echo "✅ Valid SEMVER tag: $TAG_NAME"
 
+      - name: Prepare release notes from the tagged changelog
+        id: release_notes
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            { sub(/\r$/, "") }
+            /^##[[:space:]]/ {
+              selected = ($2 == "[" version "]")
+              if (selected) {
+                matches++
+                dated = ($3 == "-" && $4 ~ /^[0-9]+-[0-9]+-[0-9]+$/)
+              }
+              next
+            }
+            /^\[[^]]+\]:/ { selected = 0 }
+            selected {
+              if (NF && $1 != "###") content = 1
+              if (NF || body != "") body = body $0 "\n"
+            }
+            END {
+              if (matches != 1 || !dated || !content) {
+                print "Expected one dated, nonempty section for " version " in CHANGELOG.md" > "/dev/stderr"
+                exit 1
+              }
+              print "## What changed\n"
+              printf "%s", body
+            }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
@@ -394,7 +422,7 @@ jobs:
         with:
           distribution: goreleaser
           version: '~> v2'
-          args: release --clean
+          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           # Use project-specific token if set, fall back to default GITHUB_TOKEN
           GITHUB_TOKEN: ${{ secrets.RELEASE_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}

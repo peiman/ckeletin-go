@@ -271,3 +271,57 @@ func TestReleaseVerifiesPublishedArtifacts(t *testing.T) {
 	assert.Contains(t, string(body), "gh attestation verify")
 	assert.NotContains(t, string(body), "attestations: write")
 }
+
+// Run the actual extraction step against a tagged changelog, without publishing.
+func TestReleaseUsesTaggedChangelog(t *testing.T) {
+	workflow := viper.New()
+	workflow.SetConfigFile(filepath.Join(driftProjectRoot(t), ".github", "workflows", "ci.yml"))
+	require.NoError(t, workflow.ReadInConfig())
+	var steps []struct {
+		ID, Uses, Run string
+		With          map[string]string
+	}
+	require.NoError(t, workflow.UnmarshalKey("jobs.release.steps", &steps))
+	var extract string
+	found := false
+	for _, step := range steps {
+		if step.ID == "release_notes" {
+			extract = step.Run
+		}
+		if strings.HasPrefix(step.Uses, "goreleaser/goreleaser-action@") {
+			require.NotEmpty(t, extract, "prepare notes before publishing")
+			require.Contains(t, step.With["args"], "--release-notes ${{ runner.temp }}/release-notes.md")
+			found = true
+		}
+	}
+	require.True(t, found, "missing GoReleaser step")
+
+	const header = "## [1.2.3-rc.1+build] - 2026-01-02\n"
+	const changes = "### Fixed\n\n- Preserve $HOME and `literal` text.\n\n### Added\n\n- Better output.\n"
+	for _, tc := range []struct{ name, input, want string }{
+		{"exact tag", "## [Unreleased]\n- Future.\n" + header + changes + "## [1.2.3] - 2026-01-01\n- Older.",
+			"## What changed\n\n" + changes},
+		{"first release", header + changes + "[Unreleased]: https://example.org/compare", "## What changed\n\n" + changes},
+		{"missing", "## [1.2.3] - 2026-01-02\n" + changes, ""},
+		{"duplicate", header + changes + header + changes, ""},
+		{"empty", header + "### Fixed\n\n## [1.2.2] - 2026-01-01\n- Older.", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "CHANGELOG.md"), []byte(tc.input), 0o600))
+			cmd := exec.Command("bash", "-ec", extract)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "GITHUB_REF_NAME=v1.2.3-rc.1+build", "RUNNER_TEMP=.")
+			output, err := cmd.CombinedOutput()
+			if tc.want == "" {
+				require.Error(t, err)
+				require.Contains(t, string(output), "CHANGELOG.md")
+				return
+			}
+			require.NoError(t, err, "%s", output)
+			body, err := os.ReadFile(filepath.Join(dir, "release-notes.md"))
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(body))
+		})
+	}
+}
