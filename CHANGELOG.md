@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- GitHub releases show the tagged section of `CHANGELOG.md` under **What changed** without a second list of commits. Before tagging, add one dated section for that version and review its contents. The release job stops if the section is missing, empty or duplicated. Existing projects own their release workflow and GoReleaser configuration.
+
 - `task validate:commands` accepts non-English exemption reasons on or next to the marker. It ignores markers in Go strings and block comments. If a file relied on a header such as a copyright notice, add a reason explaining the exception.
 
 - New Go projects generate portable configuration guides. `docs config` explains the search order without saving the author's local directory. `--help` still shows the resolved paths. Existing projects own the documentation generator, so a framework update leaves it unchanged.

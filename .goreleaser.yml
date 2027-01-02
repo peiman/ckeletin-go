@@ -156,33 +156,11 @@ sboms:
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
 
-# Changelog configuration
+# CI supplies the tagged CHANGELOG.md section via --release-notes.
+# Exclude commit titles even when running GoReleaser directly.
 changelog:
-  use: github
-  sort: asc
   filters:
-    exclude:
-      - '^docs:'
-      - '^test:'
-      - '^chore:'
-      - typo
-      - Merge pull request
-      - Merge branch
-  groups:
-    - title: 'Features'
-      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
-      order: 0
-    - title: 'Bug Fixes'
-      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
-      order: 1
-    - title: 'Performance Improvements'
-      regexp: '^.*?perf(\([[:word:]]+\))??!?:.+$'
-      order: 2
-    - title: 'Refactors'
-      regexp: '^.*?refactor(\([[:word:]]+\))??!?:.+$'
-      order: 3
-    - title: 'Others'
-      order: 999
+    exclude: ['.*']
 
 # Homebrew tap (macOS package manager)
 # NOTE: Homebrew tap is OPTIONAL. To enable:
