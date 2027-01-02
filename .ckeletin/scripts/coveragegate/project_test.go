@@ -1,3 +1,7 @@
+//go:build dev
+
+// The development suite installs gotestsum and gocovmerge. The updater
+// runs untagged framework tests before those tools are available.
 package coveragegate
 
 import (

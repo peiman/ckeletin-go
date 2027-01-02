@@ -23,7 +23,7 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ### Fixed
 
-- `task test:coverage` now runs the main test suite once for both coverage checks. A package still needs its own tests for project coverage. The patch check also counts hits from other packages.
+- `task test:coverage` now runs the main test suite once for both coverage checks. A package still needs its own tests for project coverage. The patch check also counts hits from other packages. The updater can still test the installed framework without the development tools `gotestsum` and `gocovmerge`.
 
 - Patch coverage uses the locally fetched `origin/main` before local `main`. Set `BASE_BRANCH` for another target. A missing base or failed comparison now stops the check instead of passing an empty patch.
 
